@@ -34,12 +34,14 @@ function isValidChart(data: unknown): data is ChartData {
   );
 }
 
+/** Any error it throws has a message for the player. */
 async function requestChart(url: string): Promise<ChartData> {
-  const res = await fetch(url);
+  const res = await fetch(url).catch(() => {
+    throw new Error("No connection. Check your internet and try again.");
+  });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error ?? "Failed to fetch chart");
-  if (!isValidChart(data)) throw new Error("Invalid chart data received");
-  return data;
+  if (res.ok && isValidChart(data)) return data;
+  throw new Error(data?.error ?? "Could not load a chart. Please try again.");
 }
 
 export function useChart() {

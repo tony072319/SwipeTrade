@@ -288,14 +288,19 @@ test("challenges: a scenario reaches its result", async ({ page }) => {
 
 test("a failed request shows an error that can be retried", async ({ page }) => {
   await mockMarket(page);
-  let fail = true;
-  await page.route("**/api/charts*", (route) =>
-    fail ? route.fulfill({ status: 502, json: { error: "No market data" } }) : route.fallback(),
-  );
+  let problem: "connection" | "server" | null = "connection";
+  await page.route("**/api/charts*", (route) => {
+    if (problem === "connection") return route.abort();
+    if (problem === "server") return route.fulfill({ status: 502, json: { error: "No market data" } });
+    return route.fallback();
+  });
   await page.goto("/daily");
   await page.getByRole("button", { name: "Start Challenge" }).click();
+  await expect(page.getByText("No connection")).toBeVisible();
+  problem = "server";
+  await page.getByRole("button", { name: "Try Again" }).click();
   await expect(page.getByText("No market data")).toBeVisible();
-  fail = false;
+  problem = null;
   await page.getByRole("button", { name: "Try Again" }).click();
   await expect(long(page)).toBeVisible();
 });
