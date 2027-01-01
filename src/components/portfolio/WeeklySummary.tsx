@@ -85,21 +85,25 @@ export default function WeeklySummary({ trades }: WeeklySummaryProps) {
 
         {/* Day labels */}
         <div className="flex justify-between gap-1">
-          {weekStats.days.map((day) => (
-            <div key={day.day} className="flex-1 text-center">
-              <p className="text-[8px] text-text-muted">{day.shortDay}</p>
-              {day.trades > 0 && (
-                <p className={cn(
-                  "text-[8px] font-bold tabular-nums",
-                  day.pnl >= 0 ? "text-profit" : "text-loss",
-                )}>
-                  {day.pnl >= 0 ? "+" : "-"}${Math.abs(day.pnl) >= 1000
-                    ? `${(Math.abs(day.pnl) / 1000).toFixed(1)}k`
-                    : Math.round(Math.abs(day.pnl))}
-                </p>
-              )}
-            </div>
-          ))}
+          {weekStats.days.map((day) => {
+            // Rounded first, so that a loss of a few cents is not "-$0"
+            const dollars = Math.round(day.pnl);
+            return (
+              <div key={day.day} className="flex-1 text-center">
+                <p className="text-[8px] text-text-muted">{day.shortDay}</p>
+                {day.trades > 0 && (
+                  <p className={cn(
+                    "text-[8px] font-bold tabular-nums",
+                    dollars >= 0 ? "text-profit" : "text-loss",
+                  )}>
+                    {dollars >= 0 ? "+" : "-"}${Math.abs(dollars) >= 1000
+                      ? `${(Math.abs(dollars) / 1000).toFixed(1)}k`
+                      : Math.abs(dollars)}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {/* Summary row */}

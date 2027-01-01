@@ -362,7 +362,7 @@ export default function ChallengesPage() {
                   <div className="mt-2 flex items-center gap-3 text-[10px] text-text-muted">
                     {scenario.market && <span>{scenario.market}</span>}
                     <span>{scenario.timeframe}</span>
-                    <span>${scenario.betAmount} bet</span>
+                    <span>${scenario.betAmount.toLocaleString("en-US")} bet</span>
                   </div>
                 </div>
                 {result ? (

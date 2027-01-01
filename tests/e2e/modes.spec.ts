@@ -256,6 +256,13 @@ test("profile: the best of only losses is still a loss", async ({ page }) => {
   expect(text.match(/.*\+-.*/g)).toBeNull();
 });
 
+test("profile: a day that lost a few cents is not -$0", async ({ page }) => {
+  await seedTrades(page, [{ asset: "BTC", pnl: -0.2 }]);
+  await page.goto("/profile");
+  await expect(page.getByText("This Week")).toBeVisible();
+  await expect(page.getByText("+$0", { exact: true })).toHaveClass(/text-profit/);
+});
+
 test("speed: trades complete and the next chart loads", async ({ page }) => {
   await mockMarket(page);
   await page.goto("/speed");
@@ -281,6 +288,7 @@ test("speed: the round ends after a minute and can be shared", async ({ page, co
 test("challenges: a scenario reaches its result, and a retry stays in it", async ({ page }) => {
   const requests = await mockMarket(page);
   await page.goto("/challenges");
+  await expect(page.getByText("$1,000 bet").first()).toBeVisible();
   await page.getByText("Ride the Trend").click();
   await long(page).click();
   await expect(next(page)).toBeVisible({ timeout: 15_000 });
