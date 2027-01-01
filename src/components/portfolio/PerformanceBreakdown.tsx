@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Trade } from "@/types/trade";
-import { formatCurrency, signedCurrency, cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 
 interface PerformanceBreakdownProps {
   trades: Trade[];
@@ -92,13 +92,13 @@ export default function PerformanceBreakdown({ trades }: PerformanceBreakdownPro
           <div className="flex-1 rounded-lg bg-profit/5 border border-profit/10 p-2">
             <p className="text-[8px] uppercase text-profit/60">Best</p>
             <p className="text-xs font-bold text-profit">{best.label}</p>
-            <p className="text-[10px] text-profit/80 tabular-nums">+{formatCurrency(best.totalPnl)}</p>
+            <p className="text-[10px] text-profit/80 tabular-nums">{signedCurrency(best.totalPnl)}</p>
           </div>
           {worst.totalPnl < 0 && (
             <div className="flex-1 rounded-lg bg-loss/5 border border-loss/10 p-2">
               <p className="text-[8px] uppercase text-loss/60">Worst</p>
               <p className="text-xs font-bold text-loss">{worst.label}</p>
-              <p className="text-[10px] text-loss/80 tabular-nums">{formatCurrency(worst.totalPnl)}</p>
+              <p className="text-[10px] text-loss/80 tabular-nums">{signedCurrency(worst.totalPnl)}</p>
             </div>
           )}
         </div>

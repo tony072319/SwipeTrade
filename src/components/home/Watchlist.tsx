@@ -3,7 +3,7 @@
 import { useRef, useEffect } from "react";
 import { useCanvasColors } from "@/hooks/useCanvasColors";
 import { useQuotes } from "@/hooks/useQuotes";
-import { cn, formatPrice } from "@/lib/utils";
+import { formatPercent, formatPrice, cn } from "@/lib/utils";
 
 const WATCHLIST_SIZE = 8;
 
@@ -79,7 +79,7 @@ export default function Watchlist() {
                     "text-[9px] font-bold tabular-nums",
                     isUp ? "text-profit" : "text-loss",
                   )}>
-                    {isUp ? "+" : ""}{asset.change.toFixed(2)}%
+                    {formatPercent(asset.change / 100)}
                   </p>
                 </div>
               </div>

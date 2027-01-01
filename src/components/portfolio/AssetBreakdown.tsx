@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { usePortfolioStore } from "@/stores/portfolio-store";
-import { formatCurrency, signedCurrency, cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 
 export default function AssetBreakdown() {
   const trades = usePortfolioStore((s) => s.trades);
@@ -97,7 +97,7 @@ export default function AssetBreakdown() {
               <p className="text-[9px] font-bold uppercase text-text-muted">Best Asset</p>
               <p className="text-sm font-black text-profit">{breakdown.bestAsset[0]}</p>
               <p className="text-[9px] text-profit/70">
-                +{formatCurrency(Math.round(breakdown.bestAsset[1].pnl * 100) / 100)}
+                {signedCurrency(breakdown.bestAsset[1].pnl)}
               </p>
             </div>
           )}
@@ -106,7 +106,7 @@ export default function AssetBreakdown() {
               <p className="text-[9px] font-bold uppercase text-text-muted">Worst Asset</p>
               <p className="text-sm font-black text-loss">{breakdown.worstAsset[0]}</p>
               <p className="text-[9px] text-loss/70">
-                {formatCurrency(Math.round(breakdown.worstAsset[1].pnl * 100) / 100)}
+                {signedCurrency(breakdown.worstAsset[1].pnl)}
               </p>
             </div>
           )}

@@ -202,8 +202,8 @@ export default function SpeedPage() {
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-surface-secondary p-2.5 text-center">
-                <p className="text-[8px] uppercase text-text-muted">Best Combo</p>
-                <p className="text-sm font-black text-accent tabular-nums">{highScore.bestCombo}</p>
+                <p className="text-[8px] uppercase text-text-muted">Best Streak</p>
+                <p className="text-sm font-black text-accent tabular-nums">{highScore.bestCombo}W</p>
               </div>
               <div className="rounded-xl border border-border bg-surface-secondary p-2.5 text-center">
                 <p className="text-[8px] uppercase text-text-muted">Most Trades</p>
@@ -270,8 +270,8 @@ export default function SpeedPage() {
             </p>
           </div>
           <div className="rounded-xl border border-border bg-surface-secondary p-3 text-center">
-            <p className="text-[9px] uppercase text-text-muted">Best Combo</p>
-            <p className="text-lg font-bold text-accent">{bestCombo}</p>
+            <p className="text-[9px] uppercase text-text-muted">Best Streak</p>
+            <p className="text-lg font-bold text-accent">{bestCombo}W</p>
           </div>
         </div>
 

@@ -12,7 +12,7 @@ interface QuickStatsProps {
 
 export default function QuickStats({ open, onClose }: QuickStatsProps) {
   const hydrated = useHydration();
-  const { balance, totalTrades, winningTrades, totalPnl, currentStreak, bestStreak, bestTrade, trades } =
+  const { balance, totalTrades, winningTrades, totalPnl, currentStreak, bestTrade, trades } =
     usePortfolioStore();
 
   useEscape(onClose, open);

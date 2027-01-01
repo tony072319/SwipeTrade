@@ -1,68 +1,51 @@
-const CACHE_NAME = "swipetrade-v3";
-const STATIC_ASSETS = ["/", "/play", "/daily", "/profile", "/learn", "/speed", "/challenges", "/leaderboard"];
+const CACHE_NAME = "swipetrade-v4";
+const PAGES = ["/", "/play", "/daily", "/profile", "/learn", "/speed", "/challenges", "/leaderboard"];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
+self.addEventListener("install", () => {
   self.skipWaiting();
+  // Not waited for: a new version takes over at once, even if one of the pages fails to load
+  caches.open(CACHE_NAME).then((cache) => Promise.allSettled(PAGES.map((page) => cache.add(page))));
 });
 
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((names) =>
-      Promise.all(
-        names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name))
-      )
-    )
-  );
-  self.clients.claim();
-});
+async function takeOver() {
+  // Up to v3 the cache came first. "npm run dev" does not change the name of a file when its
+  // code changes, so browsers kept running the first code they had seen. Load that again, once.
+  const outdated = await caches.match("/_next/static/chunks/app/layout.js");
 
+  const names = await caches.keys();
+  await Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)));
+  await self.clients.claim();
+
+  if (outdated) {
+    const pages = await self.clients.matchAll({ type: "window" });
+    pages.forEach((page) => page.navigate(page.url).catch(() => {}));
+  }
+}
+
+self.addEventListener("activate", (event) => event.waitUntil(takeOver()));
+
+// The network comes first, so nobody is left with an old version. The cache is for being offline.
 self.addEventListener("fetch", (event) => {
   const { request } = event;
+  const { origin, pathname } = new URL(request.url);
+  if (request.method !== "GET" || origin !== self.location.origin || pathname.startsWith("/api/")) return;
 
-  // Skip non-GET requests
-  if (request.method !== "GET") return;
+  const isPage = request.mode === "navigate";
+  const isStatic = pathname.startsWith("/_next/static/") || /\.(svg|png|ico)$/.test(pathname);
 
-  // Skip API requests — always fetch fresh
-  if (request.url.includes("/api/")) return;
-
-  // Network-first for navigation, cache-first for static assets
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match("/")))
-    );
-  } else {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
-          // Cache JS, CSS, fonts, and images for offline support
-          if (response.ok) {
-            const url = request.url;
-            const shouldCache =
-              url.includes("/_next/static/") ||
-              url.endsWith(".js") ||
-              url.endsWith(".css") ||
-              url.endsWith(".woff2") ||
-              url.endsWith(".svg") ||
-              url.endsWith(".png") ||
-              url.endsWith(".ico");
-            if (shouldCache) {
-              const clone = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-            }
-          }
-          return response;
-        });
+  event.respondWith(
+    fetch(request)
+      .then((response) => {
+        if (response.ok && (isPage || isStatic)) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
       })
-    );
-  }
+      .catch(async (error) => {
+        const cached = (await caches.match(request)) ?? (isPage ? await caches.match("/") : undefined);
+        if (cached) return cached;
+        throw error;
+      }),
+  );
 });

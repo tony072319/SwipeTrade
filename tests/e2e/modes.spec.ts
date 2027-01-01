@@ -31,6 +31,25 @@ async function mockMarket(page: Page): Promise<URL[]> {
   return requests;
 }
 
+/** Start with these trades in the history, the newest first and an hour apart. */
+async function seedTrades(page: Page, seeds: { asset: string; pnl: number }[]) {
+  await page.addInitScript((seeds) => {
+    const trades = seeds.map((seed, i) => ({
+      ...seed, id: crypto.randomUUID(), assetType: "crypto", timeframe: "1h", direction: "long",
+      leverage: 1, entryPrice: 100, exitPrice: 101, betAmount: 1000,
+      isDailyChallenge: false, createdAt: new Date(Date.now() - i * 3_600_000).toISOString(),
+    }));
+    const results = seeds.map((seed) => seed.pnl);
+    const totalPnl = results.reduce((sum, pnl) => sum + pnl, 0);
+    const state = {
+      trades, totalPnl, balance: 10000 + totalPnl, totalTrades: trades.length,
+      winningTrades: results.filter((pnl) => pnl > 0).length,
+      bestTrade: Math.max(...results), worstTrade: Math.min(...results), currentStreak: 0, bestStreak: 2,
+    };
+    localStorage.setItem("swipetrade-portfolio", JSON.stringify({ state, version: 0 }));
+  }, seeds);
+}
+
 async function pickTimeframe(page: Page, name: string) {
   await page.getByRole("button", { name: "Change timeframe" }).click();
   await page.getByRole("button", { name, exact: true }).click();
@@ -211,15 +230,7 @@ test("play: trade settings change the bet, and leverage carries over", async ({ 
 test("profile works with a long trade history", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript(() => {
-    const trades = Array.from({ length: 30 }, (_, i) => ({
-      id: crypto.randomUUID(), asset: "BTC", assetType: "crypto", timeframe: "1h", direction: "long",
-      leverage: 1, entryPrice: 100, exitPrice: 101, betAmount: 1000, pnl: i % 3 ? 10 : -10,
-      isDailyChallenge: false, createdAt: new Date(Date.now() - i * 3_600_000).toISOString(),
-    }));
-    const state = { balance: 10100, trades, totalTrades: 30, winningTrades: 20, totalPnl: 100, bestTrade: 10, worstTrade: -10, currentStreak: 2, bestStreak: 2 };
-    localStorage.setItem("swipetrade-portfolio", JSON.stringify({ state, version: 0 }));
-  });
+  await seedTrades(page, Array.from({ length: 30 }, (_, i) => ({ asset: "BTC", pnl: i % 3 ? 10 : -10 })));
   await page.goto("/profile");
   await expect(page.getByText("Share Your Stats")).toBeVisible();
   // These read the date of each trade
@@ -234,6 +245,15 @@ test("profile works with a long trade history", async ({ page }) => {
   expect(rows).toHaveLength(31);
   for (const row of rows) expect(row).toHaveLength(9);
   expect(errors).toEqual([]);
+});
+
+test("profile: the best of only losses is still a loss", async ({ page }) => {
+  await seedTrades(page, [["ETH", -4], ["BTC", -6], ["ETH", -4], ["BTC", -6], ["ETH", -4], ["BTC", -6]].map(([asset, pnl]) => ({ asset: String(asset), pnl: Number(pnl) })));
+  await page.goto("/profile");
+  await expect(page.getByText("Best Asset")).toBeVisible();
+  const text = await page.locator("main").innerText();
+  expect(text).toContain("-$12.00");
+  expect(text.match(/.*\+-.*/g)).toBeNull();
 });
 
 test("speed: trades complete and the next chart loads", async ({ page }) => {
@@ -476,4 +496,24 @@ test("a phone on its side is asked to rotate, however wide it is", async ({ brow
     await expect(page.getByText("Rotate Your Device")).toBeVisible({ visible: asked });
     await context.close();
   }
+});
+
+test("the offline copy is used only without a connection", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: "allow" });
+  const page = await context.newPage();
+  await page.goto("/learn");
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+  const icon = () => page.evaluate(() => fetch("/icons/icon.svg").then((response) => response.text()));
+  // An old version left in the cache must not hide the current one
+  await page.evaluate(async () => {
+    for (const name of await caches.keys()) await (await caches.open(name)).put("/icons/icon.svg", new Response("old"));
+  });
+  expect(await icon()).toContain("<svg");
+  await page.reload(); // keeps the page and its scripts
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await icon()).toContain("<svg");
+  await context.close();
 });

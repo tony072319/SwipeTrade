@@ -37,7 +37,7 @@ export function speedShareText(
 ): string {
   return [
     `SwipeTrade Speed Round: ${tradeCount} trades in 60s`,
-    `${signedCurrency(totalPnl)} · ${(winRate * 100).toFixed(0)}% won · best combo ${bestCombo}`,
+    `${signedCurrency(totalPnl)} · ${(winRate * 100).toFixed(0)}% won · best streak ${bestCombo}`,
     url,
   ].join("\n");
 }
