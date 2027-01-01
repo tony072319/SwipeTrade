@@ -278,12 +278,15 @@ test("speed: the round ends after a minute and can be shared", async ({ page, co
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("0 trades in 60s");
 });
 
-test("challenges: a scenario reaches its result", async ({ page }) => {
-  await mockMarket(page);
+test("challenges: a scenario reaches its result, and a retry stays in it", async ({ page }) => {
+  const requests = await mockMarket(page);
   await page.goto("/challenges");
   await page.getByText("Ride the Trend").click();
   await long(page).click();
   await expect(next(page)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(long(page)).toBeVisible();
+  expect(requests.map((url) => url.searchParams.get("scenario"))).toEqual(["trend-follow", "trend-follow"]);
 });
 
 test("a failed request shows an error that can be retried", async ({ page }) => {

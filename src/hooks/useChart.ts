@@ -11,6 +11,8 @@ interface FetchChartParams {
   /** Daily challenge date; the server then decides everything from it and the round */
   daily?: string;
   round?: number;
+  /** Scenario id; the server picks a chart that fits it */
+  scenario?: string;
 }
 
 function buildUrl(params: FetchChartParams = {}): string {

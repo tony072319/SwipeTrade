@@ -5,14 +5,17 @@ import { aggregateByClock, cachedCandles, cleanCandles, withRetry } from "./cand
 const BINANCE_URL = "https://data-api.binance.vision/api/v3/klines";
 const COINBASE_URL = "https://api.exchange.coinbase.com/products";
 
+const SECONDS: Record<TimeFrame, number> = {
+  "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 4 * 3600, "1D": 86400,
+};
+
 const BINANCE_INTERVAL: Record<TimeFrame, string> = {
   "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1D": "1d",
 };
+const BINANCE_MAX_CANDLES = 1000;
 
 // Coinbase has no 4h candles, so those are built from 1h ones.
-const COINBASE_GRANULARITY: Record<TimeFrame, number> = {
-  "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 3600, "1D": 86400,
-};
+const COINBASE_GRANULARITY = { ...SECONDS, "4h": SECONDS["1h"] };
 const COINBASE_MAX_CANDLES = 300;
 const TIMEOUT_MS = 8000;
 
@@ -27,11 +30,17 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 async function fetchBinance(symbol: string, timeframe: TimeFrame): Promise<Candle[]> {
-  const rows = await getJson<[number, string, string, string, string, string][]>(
-    `${BINANCE_URL}?symbol=${symbol}USDT&interval=${BINANCE_INTERVAL[timeframe]}&limit=1000`,
+  const now = Date.now();
+  const span = SECONDS[timeframe] * BINANCE_MAX_CANDLES * 1000;
+  const pages = await Promise.all(
+    [0, 1, 2].map((page) =>
+      getJson<[number, string, string, string, string, string][]>(
+        `${BINANCE_URL}?symbol=${symbol}USDT&interval=${BINANCE_INTERVAL[timeframe]}&limit=${BINANCE_MAX_CANDLES}&endTime=${now - page * span}`,
+      ),
+    ),
   );
   return cleanCandles(
-    rows.map(([time, open, high, low, close, volume]) => ({
+    pages.flat().map(([time, open, high, low, close, volume]) => ({
       time: Math.floor(time / 1000),
       open: Number(open),
       high: Number(high),

@@ -17,7 +17,7 @@ const LOOKBACK_DAYS: Record<TimeFrame, number> = {
   "15m": 58,
   "1h": 700,
   "4h": 700,
-  "1D": 1460,
+  "1D": 3650,
 };
 
 export function fetchYahooCandles(symbol: string, timeframe: TimeFrame): Promise<Candle[]> {

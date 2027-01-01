@@ -1,13 +1,11 @@
 import type { ChartData } from "@/types/chart";
 import type { TradeResult } from "@/types/trade";
 import { getReturn } from "@/lib/game/engine";
+import { getTrend } from "@/lib/game/setups";
 import { detectPatterns, type PatternMatch } from "@/lib/patterns";
 
 /** Patterns older than this many candles say little about the next move */
 const RECENT_CANDLES = 10;
-const TREND_CANDLES = 20;
-/** A trend keeps more than this share of the ground it covers; going back and forth keeps less */
-const TREND_MIN_SHARE = 0.35;
 
 export interface RecapPoint {
   /** Index into the hidden candles */
@@ -31,16 +29,8 @@ export interface TradeRecap {
   from: number;
   to: number;
   signals: RecapSignal[];
-  trend: "up" | "down" | "sideways";
+  trend: ReturnType<typeof getTrend>;
   takeaway: string;
-}
-
-function getTrend(chart: ChartData): TradeRecap["trend"] {
-  const recent = chart.visibleCandles.slice(-TREND_CANDLES);
-  const range = Math.max(...recent.map((c) => c.high)) - Math.min(...recent.map((c) => c.low));
-  const move = recent[recent.length - 1].close - recent[0].open;
-  if (Math.abs(move) <= range * TREND_MIN_SHARE) return "sideways";
-  return move > 0 ? "up" : "down";
 }
 
 function getTakeaway(
@@ -87,7 +77,7 @@ export function buildRecap(chart: ChartData, result: TradeResult): TradeRecap {
       worked: type === "neutral" ? null : type === "bullish" ? move > 0 : move < 0,
     }));
 
-  const trend = getTrend(chart);
+  const trend = getTrend(chart.visibleCandles);
   return {
     best,
     worst,

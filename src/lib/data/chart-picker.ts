@@ -4,7 +4,9 @@ import { fetchYahooCandles } from "./yahoo";
 import { fetchCryptoCandles } from "./crypto";
 import { VISIBLE_CANDLES, HIDDEN_CANDLES } from "@/lib/game/constants";
 import { getDailyRound } from "@/lib/game/daily";
-import { seededRng, shuffle, type Rng } from "@/lib/game/random";
+import { pickRandom, seededRng, shuffle, type Rng } from "@/lib/game/random";
+import type { Scenario } from "@/lib/game/scenarios";
+import { getUsualSize, showsSetup, type Setup } from "@/lib/game/setups";
 
 // Candles before the window, so that long indicators such as SMA 200 have data
 const WARMUP_CANDLES = 200;
@@ -65,13 +67,15 @@ interface WindowOptions {
   maxOffset?: number;
   /** Fail when no good window is found, instead of showing the last one tried */
   strict?: boolean;
+  /** Only windows whose visible candles show this. Fails when there are none */
+  setup?: Setup;
 }
 
 export function buildChartData(
   asset: Asset,
   timeframe: TimeFrame,
   candles: Candle[],
-  { visible = VISIBLE_CANDLES, hidden = HIDDEN_CANDLES, rng = Math.random, maxOffset = Infinity, strict = false }: WindowOptions = {},
+  { visible = VISIBLE_CANDLES, hidden = HIDDEN_CANDLES, rng = Math.random, maxOffset = Infinity, strict = false, setup }: WindowOptions = {},
 ): ChartData {
   const needed = visible + hidden;
   if (candles.length < needed) {
@@ -81,14 +85,24 @@ export function buildChartData(
   }
 
   const offsets = Math.min(candles.length - needed, maxOffset) + 1;
+  const isGood = (from: number) => isGoodWindow(candles.slice(from, from + needed));
   let start = 0;
   let found = false;
-  for (let attempt = 0; attempt < WINDOW_ATTEMPTS; attempt++) {
-    start = candles.length - needed - Math.floor(rng() * offsets);
-    found = isGoodWindow(candles.slice(start, start + needed));
-    if (found) break;
+  if (setup) {
+    const usualSize = getUsualSize(candles);
+    const starts = Array.from({ length: offsets }, (_, offset) => candles.length - needed - offset)
+      .filter((from) => showsSetup(setup, candles.slice(from, from + visible), usualSize) && isGood(from));
+    found = starts.length > 0;
+    start = pickRandom(starts, rng);
+  } else {
+    for (let attempt = 0; attempt < WINDOW_ATTEMPTS && !found; attempt++) {
+      start = candles.length - needed - Math.floor(rng() * offsets);
+      found = isGood(start);
+    }
   }
-  if (!found && strict) throw new Error(`No readable chart for ${asset.symbol} ${timeframe}`);
+  if (!found && (strict || setup)) {
+    throw new Error(`No ${setup ?? "readable"} chart for ${asset.symbol} ${timeframe}`);
+  }
 
   return {
     asset,
@@ -114,15 +128,28 @@ export async function pickChart(
 export async function pickRandomChart(
   timeframe: TimeFrame | null,
   options?: WindowOptions,
+  assets = ALL_ASSETS,
 ): Promise<ChartData> {
-  for (const asset of shuffle(ALL_ASSETS).slice(0, 5)) {
+  for (const asset of shuffle(assets).slice(0, 5)) {
     try {
       return await pickChart(asset, timeframe, { ...options, strict: true });
     } catch (error) {
-      console.warn(`Failed to load ${asset.symbol}:`, error);
+      console.warn(`No chart from ${asset.symbol}:`, error);
     }
   }
   throw new Error("Could not load market data. Please try again.");
+}
+
+/** A chart that shows what the scenario is about. */
+export async function pickScenarioChart({ id, assets, timeframe, setup }: Scenario): Promise<ChartData> {
+  const choices = assets ? ALL_ASSETS.filter((a) => assets.includes(a.symbol)) : ALL_ASSETS;
+  try {
+    return await pickRandomChart(timeframe, { setup }, choices);
+  } catch (error) {
+    // Better any chart of these assets than none
+    console.warn(`No fitting chart for ${id}:`, error);
+    return pickChart(pickRandom(choices), timeframe);
+  }
 }
 
 /** The same chart for everyone: only candles from before the date are used. */

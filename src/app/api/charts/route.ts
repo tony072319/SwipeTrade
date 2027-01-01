@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { pickChart, pickDailyChart, pickRandomChart } from "@/lib/data/chart-picker";
+import { pickChart, pickDailyChart, pickRandomChart, pickScenarioChart } from "@/lib/data/chart-picker";
 import { findAsset } from "@/lib/data/assets";
 import { getDailyDate } from "@/lib/game/daily";
 import { DAILY_CHALLENGE_COUNT } from "@/lib/game/constants";
+import { SCENARIOS } from "@/lib/game/scenarios";
 import type { TimeFrame } from "@/types/chart";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,13 @@ export async function GET(request: Request) {
         return badRequest("Invalid round");
       }
       return NextResponse.json(await pickDailyChart(daily, round));
+    }
+
+    const scenarioId = searchParams.get("scenario");
+    if (scenarioId) {
+      const scenario = SCENARIOS.find((s) => s.id === scenarioId);
+      if (!scenario) return badRequest("Unknown scenario");
+      return NextResponse.json(await pickScenarioChart(scenario));
     }
 
     const timeframe = searchParams.get("timeframe") as TimeFrame | null;

@@ -7,6 +7,7 @@ import { useHydration } from "@/hooks/useHydration";
 import { useGameKeys } from "@/hooks/useGameKeys";
 import { useRecap } from "@/hooks/useRecap";
 import { calculateTrade } from "@/lib/game/engine";
+import { SCENARIOS, type Scenario } from "@/lib/game/scenarios";
 import { signedCurrency, cn } from "@/lib/utils";
 import ChartError from "@/components/chart/ChartError";
 import ChartReveal from "@/components/chart/ChartReveal";
@@ -16,139 +17,6 @@ import SwipeHandler from "@/components/game/SwipeHandler";
 import TradeResult from "@/components/game/TradeResult";
 import type { Direction } from "@/types/trade";
 import Link from "next/link";
-
-interface Scenario {
-  id: string;
-  title: string;
-  description: string;
-  hint: string;
-  difficulty: "beginner" | "intermediate" | "advanced";
-  asset?: string;
-  timeframe?: string;
-  betAmount: number;
-}
-
-const SCENARIOS: Scenario[] = [
-  {
-    id: "trend-follow",
-    title: "Ride the Trend",
-    description: "Identify the current trend direction and trade with it.",
-    hint: "Look for higher highs and higher lows (uptrend) or lower highs and lower lows (downtrend).",
-    difficulty: "beginner",
-    asset: "BTC",
-    timeframe: "1D",
-    betAmount: 1000,
-  },
-  {
-    id: "reversal-spot",
-    title: "Reversal Spotter",
-    description: "Find the reversal signal and trade against the current trend.",
-    hint: "Watch for exhaustion patterns: long wicks, doji candles at support/resistance.",
-    difficulty: "intermediate",
-    asset: "ETH",
-    timeframe: "4h",
-    betAmount: 500,
-  },
-  {
-    id: "volatile-crypto",
-    title: "Volatile Waters",
-    description: "Navigate a highly volatile crypto chart with big swings.",
-    hint: "Focus on the last few candles. In volatile markets, momentum often continues briefly.",
-    difficulty: "advanced",
-    asset: "SOL",
-    timeframe: "1h",
-    betAmount: 500,
-  },
-  {
-    id: "blue-chip",
-    title: "Blue Chip Steady",
-    description: "Read a steady stock chart where moves are subtle.",
-    hint: "Subtle clues matter: a slight upward drift, or candle bodies that keep growing.",
-    difficulty: "beginner",
-    asset: "AAPL",
-    timeframe: "1D",
-    betAmount: 1000,
-  },
-  {
-    id: "breakout",
-    title: "Breakout Trader",
-    description: "Identify consolidation and predict the breakout direction.",
-    hint: "After a tight range, a strong candle in either direction often leads to continuation.",
-    difficulty: "intermediate",
-    asset: "TSLA",
-    timeframe: "4h",
-    betAmount: 750,
-  },
-  {
-    id: "momentum",
-    title: "Momentum Play",
-    description: "Catch the momentum move on a fast-moving chart.",
-    hint: "Three consecutive green/red candles with growing bodies suggest strong momentum.",
-    difficulty: "advanced",
-    timeframe: "1h",
-    betAmount: 500,
-  },
-  {
-    id: "etf-tracker",
-    title: "ETF Navigator",
-    description: "Read broad market ETFs — they move differently than individual stocks.",
-    hint: "ETFs are less volatile. Focus on gradual trends, support zones, and sector rotation signals.",
-    difficulty: "beginner",
-    asset: "SPY",
-    timeframe: "1D",
-    betAmount: 1000,
-  },
-  {
-    id: "gold-safe-haven",
-    title: "Gold Rush",
-    description: "Trade gold ETF — a classic safe-haven asset with unique patterns.",
-    hint: "Gold tends to trend for long periods. Look for momentum and avoid counter-trend trades.",
-    difficulty: "intermediate",
-    asset: "GLD",
-    timeframe: "1D",
-    betAmount: 750,
-  },
-  {
-    id: "meme-stock",
-    title: "Meme Stock Madness",
-    description: "Navigate the chaos of a volatile growth stock.",
-    hint: "Extreme moves can reverse fast. Look for exhaustion signals like long wicks after big moves.",
-    difficulty: "advanced",
-    asset: "PLTR",
-    timeframe: "1h",
-    betAmount: 500,
-  },
-  {
-    id: "pharma-play",
-    title: "Healthcare Sector",
-    description: "Trade a healthcare stock with its unique catalysts and patterns.",
-    hint: "Pharma stocks can gap. Focus on the trend before the gap, not the gap itself.",
-    difficulty: "intermediate",
-    asset: "LLY",
-    timeframe: "4h",
-    betAmount: 750,
-  },
-  {
-    id: "energy-trade",
-    title: "Energy Markets",
-    description: "Read energy sector charts driven by oil and macro events.",
-    hint: "Energy stocks trend strongly. Look for breakouts from consolidation ranges.",
-    difficulty: "intermediate",
-    asset: "XOM",
-    timeframe: "1D",
-    betAmount: 750,
-  },
-  {
-    id: "defi-altcoin",
-    title: "DeFi Deep Dive",
-    description: "Trade a DeFi protocol token with its own market dynamics.",
-    hint: "Altcoins often swing harder than BTC. Expect bigger moves, and fast reversals.",
-    difficulty: "advanced",
-    asset: "AAVE",
-    timeframe: "4h",
-    betAmount: 500,
-  },
-];
 
 const DIFFICULTY_COLORS = {
   beginner: "text-profit bg-profit/10 border-profit/20",
@@ -208,10 +76,7 @@ export default function ChallengesPage() {
       setActiveScenario(scenario);
       setShowHint(false);
       reset();
-      const params: Record<string, string> = {};
-      if (scenario.asset) params.asset = scenario.asset;
-      if (scenario.timeframe) params.timeframe = scenario.timeframe;
-      fetchChart(Object.keys(params).length > 0 ? params : undefined);
+      fetchChart({ scenario: scenario.id });
     },
     [reset, fetchChart],
   );
@@ -252,14 +117,8 @@ export default function ChallengesPage() {
   }, [reset]);
 
   const handleRetry = useCallback(() => {
-    if (!activeScenario) return;
-    setShowHint(false);
-    reset();
-    const params: Record<string, string> = {};
-    if (activeScenario.asset) params.asset = activeScenario.asset;
-    if (activeScenario.timeframe) params.timeframe = activeScenario.timeframe;
-    fetchChart(Object.keys(params).length > 0 ? params : undefined);
-  }, [activeScenario, reset, fetchChart]);
+    if (activeScenario) startScenario(activeScenario);
+  }, [activeScenario, startScenario]);
 
   useGameKeys({
     onPick: activeScenario && phase === "viewing" ? handleSwipe : undefined,
@@ -501,8 +360,8 @@ export default function ChallengesPage() {
                     {scenario.description}
                   </p>
                   <div className="mt-2 flex items-center gap-3 text-[10px] text-text-muted">
-                    {scenario.asset && <span>{scenario.asset}</span>}
-                    {scenario.timeframe && <span>{scenario.timeframe}</span>}
+                    {scenario.market && <span>{scenario.market}</span>}
+                    <span>{scenario.timeframe}</span>
                     <span>${scenario.betAmount} bet</span>
                   </div>
                 </div>
