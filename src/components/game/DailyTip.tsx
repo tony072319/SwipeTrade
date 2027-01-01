@@ -10,7 +10,7 @@ const DAILY_TIPS = [
   { title: "Don't Fight the Trend", body: "Trading with the trend gives you a statistical edge. Only experienced traders should trade counter-trend." },
   { title: "Doji = Indecision", body: "A doji (open = close) often signals a potential reversal, especially after a long trend." },
   { title: "RSI Divergence", body: "When price makes a new high but RSI doesn't, it signals weakening momentum — a potential reversal." },
-  { title: "Bollinger Squeeze", body: "When Bollinger Bands tighten, a big move is coming. Trade the breakout direction." },
+  { title: "Bollinger Squeeze", body: "When Bollinger Bands tighten, price has gone quiet. A breakout can follow, but about half of all breakouts fail." },
   { title: "EMA Crossovers", body: "When EMA 9 crosses above EMA 21, it's bullish. Below = bearish. Best on higher timeframes." },
   { title: "Risk Management", body: "Never risk more than you can afford to lose on a single trade. Consistent small wins beat occasional big ones." },
   { title: "Gap Trading", body: "Price gaps often get 'filled' — the market tends to return to the pre-gap level before continuing." },

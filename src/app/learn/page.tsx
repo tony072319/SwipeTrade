@@ -49,7 +49,7 @@ const LESSONS: Lesson[] = [
       "Resistance is a price level where selling pressure tends to prevent further advance.",
       "These levels are formed by previous price reactions — old support can become new resistance and vice versa.",
       "The more times a level has been tested, the more significant it becomes.",
-      "Breakouts above resistance or below support often lead to strong moves in that direction.",
+      "Breakouts above resistance or below support can start a strong move, but about half of them fail.",
     ],
     tip: "Draw horizontal lines at price levels where the candles have bounced multiple times.",
   },
