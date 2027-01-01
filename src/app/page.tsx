@@ -232,43 +232,6 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Testimonials / social proof */}
-      <div className="border-t border-border px-6 py-8">
-        <h2 className="text-center text-lg font-bold mb-4">What Traders Say</h2>
-        <div className="space-y-3 max-w-sm mx-auto">
-          {[
-            {
-              text: "Finally a way to practice chart reading without risking real money. Addicted!",
-              author: "CryptoTrader23",
-              stat: "32W streak",
-            },
-            {
-              text: "The daily challenge is genius. I compete with my trading group every day.",
-              author: "MarketMaven",
-              stat: "$48k portfolio",
-            },
-            {
-              text: "Bollinger Bands + RSI combo is my edge. Loving the indicators feature.",
-              author: "TechAnalyst",
-              stat: "72% win rate",
-            },
-          ].map((t) => (
-            <div
-              key={t.author}
-              className="rounded-xl border border-border bg-surface-secondary/50 p-4"
-            >
-              <p className="text-xs text-text-secondary italic leading-relaxed">
-                &ldquo;{t.text}&rdquo;
-              </p>
-              <div className="mt-2 flex items-center justify-between">
-                <span className="text-[10px] font-bold text-text-muted">@{t.author}</span>
-                <span className="text-[10px] font-bold text-accent">{t.stat}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
       {/* Watchlist */}
       <Watchlist />
 

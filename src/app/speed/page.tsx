@@ -6,6 +6,7 @@ import { useGameStore } from "@/stores/game-store";
 import { useHydration } from "@/hooks/useHydration";
 import { calculateTrade } from "@/lib/game/engine";
 import { formatCurrency, cn } from "@/lib/utils";
+import ChartError from "@/components/chart/ChartError";
 import ChartReveal from "@/components/chart/ChartReveal";
 import SwipeHandler from "@/components/game/SwipeHandler";
 import type { Direction } from "@/types/trade";
@@ -24,7 +25,7 @@ interface SpeedResult {
 
 export default function SpeedPage() {
   const hydrated = useHydration();
-  const { chart: chartData, loading, fetchChart } = useChart();
+  const { chart: chartData, loading, error, fetchChart, prefetchNext } = useChart();
   const {
     phase,
     chart,
@@ -93,9 +94,10 @@ export default function SpeedPage() {
   useEffect(() => {
     if (phase === "swiped") {
       const timer = setTimeout(() => setRevealing(), 100);
+      prefetchNext();
       return () => clearTimeout(timer);
     }
-  }, [phase, setRevealing]);
+  }, [phase, setRevealing, prefetchNext]);
 
   const handleStart = useCallback(() => {
     setGameState("playing");
@@ -403,7 +405,9 @@ export default function SpeedPage() {
 
       {/* Chart area */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {phase === "loading" && (
+        {error && <ChartError message={error} onRetry={() => fetchChart()} />}
+
+        {phase === "loading" && !error && (
           <div className="flex h-full items-center justify-center">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-accent" />
           </div>

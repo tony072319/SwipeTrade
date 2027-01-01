@@ -29,8 +29,7 @@ export default function AuthPage() {
       <div className="w-full max-w-sm text-center">
         <h1 className="text-3xl font-bold">SwipeTrade</h1>
         <p className="mt-2 text-sm text-text-secondary">
-          Sign in to save your progress, compete on leaderboards, and sync
-          across devices.
+          Sign in to keep a copy of your trades in your account.
         </p>
 
         <div className="mt-8">

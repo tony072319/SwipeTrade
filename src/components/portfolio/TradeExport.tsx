@@ -1,5 +1,6 @@
 "use client";
 
+import { getPriceDecimals } from "@/lib/utils";
 import { usePortfolioStore } from "@/stores/portfolio-store";
 
 export default function TradeExport() {
@@ -14,8 +15,8 @@ export default function TradeExport() {
       t.asset,
       t.direction.toUpperCase(),
       `${t.leverage}x`,
-      t.entryPrice.toFixed(2),
-      t.exitPrice.toFixed(2),
+      t.entryPrice.toFixed(getPriceDecimals(t.entryPrice)),
+      t.exitPrice.toFixed(getPriceDecimals(t.exitPrice)),
       t.betAmount.toFixed(2),
       t.pnl >= 0 ? `+${t.pnl.toFixed(2)}` : t.pnl.toFixed(2),
       t.timeframe,

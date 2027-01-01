@@ -1,56 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useEffect } from "react";
-import { cn } from "@/lib/utils";
+import { useRef, useEffect } from "react";
+import { useQuotes } from "@/hooks/useQuotes";
+import { cn, formatPrice } from "@/lib/utils";
 
-interface WatchlistAsset {
-  symbol: string;
-  name: string;
-  price: number;
-  change: number;
-  sparkline: number[];
-}
+const WATCHLIST_SIZE = 8;
 
-// Generate deterministic-looking daily data
-function generateWatchlist(): WatchlistAsset[] {
-  const day = new Date().getDate();
-  const assets = [
-    { symbol: "BTC", name: "Bitcoin", base: 67500 },
-    { symbol: "ETH", name: "Ethereum", base: 3450 },
-    { symbol: "AAPL", name: "Apple", base: 178 },
-    { symbol: "NVDA", name: "NVIDIA", base: 875 },
-    { symbol: "TSLA", name: "Tesla", base: 245 },
-    { symbol: "SOL", name: "Solana", base: 145 },
-    { symbol: "SPY", name: "S&P 500", base: 515 },
-    { symbol: "MSFT", name: "Microsoft", base: 415 },
-  ];
-
-  return assets.map(({ symbol, name, base }, idx) => {
-    // Use day + index as seed for deterministic-ish data
-    const seed = day * 31 + idx * 7;
-    const changePct = ((Math.sin(seed) * 100) % 5) - 1.5;
-    const price = base * (1 + changePct / 100);
-
-    // Generate sparkline (20 points)
-    const sparkline: number[] = [];
-    let p = base * 0.99;
-    for (let i = 0; i < 20; i++) {
-      const noise = Math.sin(seed + i * 0.7) * base * 0.005;
-      p += noise + (changePct > 0 ? base * 0.001 : -base * 0.001);
-      sparkline.push(p);
-    }
-
-    return {
-      symbol,
-      name,
-      price: Math.round(price * 100) / 100,
-      change: Math.round(changePct * 100) / 100,
-      sparkline,
-    };
-  });
-}
-
-function MiniSparkline({ data, isUp }: { data: number[]; isUp: boolean }) {
+function MiniSparkline({ data }: { data: number[] }) {
+  const isUp = data[data.length - 1] >= data[0];
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -83,13 +40,10 @@ function MiniSparkline({ data, isUp }: { data: number[]; isUp: boolean }) {
   return <canvas ref={canvasRef} width={60} height={24} className="opacity-80" />;
 }
 
-function formatPrice(p: number): string {
-  if (p >= 10000) return p.toLocaleString(undefined, { maximumFractionDigits: 0 });
-  return p.toFixed(2);
-}
-
 export default function Watchlist() {
-  const assets = useMemo(() => generateWatchlist(), []);
+  const assets = useQuotes();
+
+  if (assets?.length === 0) return null; // quotes unavailable
 
   return (
     <div className="border-t border-border px-6 py-8">
@@ -97,7 +51,10 @@ export default function Watchlist() {
       <p className="text-center text-[10px] text-text-muted mb-4">Popular assets you can trade</p>
 
       <div className="max-w-sm mx-auto space-y-1">
-        {assets.map((asset) => {
+        {!assets && Array.from({ length: WATCHLIST_SIZE }, (_, i) => (
+          <div key={i} className="h-11 animate-pulse rounded-lg border border-border/50 bg-surface-secondary/30" />
+        ))}
+        {assets?.slice(0, WATCHLIST_SIZE).map((asset) => {
           const isUp = asset.change >= 0;
           return (
             <div
@@ -111,7 +68,7 @@ export default function Watchlist() {
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <MiniSparkline data={asset.sparkline} isUp={isUp} />
+                <MiniSparkline data={asset.sparkline} />
                 <div className="text-right min-w-[4.5rem]">
                   <p className="text-xs font-mono font-bold tabular-nums text-text-primary">
                     ${formatPrice(asset.price)}
@@ -120,7 +77,7 @@ export default function Watchlist() {
                     "text-[9px] font-bold tabular-nums",
                     isUp ? "text-profit" : "text-loss",
                   )}>
-                    {isUp ? "+" : ""}{asset.change}%
+                    {isUp ? "+" : ""}{asset.change.toFixed(2)}%
                   </p>
                 </div>
               </div>

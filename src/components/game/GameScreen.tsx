@@ -15,12 +15,13 @@ import { calculateMACD } from "@/lib/indicators/macd";
 import { calculateBollinger } from "@/lib/indicators/bollinger";
 import { calculateVWAP } from "@/lib/indicators/vwap";
 import type { Direction } from "@/types/trade";
-import type { Asset, TimeFrame, IndicatorData } from "@/types/chart";
+import type { Asset, IndicatorData } from "@/types/chart";
 import { TIMEFRAMES_BY_TYPE } from "@/lib/data/assets";
 import { cn, formatCurrency } from "@/lib/utils";
 import { setSoundEnabled } from "@/lib/sounds";
 import { DIFFICULTY_CONFIG } from "@/stores/settings-store";
 import ChartReveal from "@/components/chart/ChartReveal";
+import ChartError from "@/components/chart/ChartError";
 import ChartSkeleton from "@/components/chart/ChartSkeleton";
 import ChartOverlay from "@/components/chart/ChartOverlay";
 import SwipeHandler from "@/components/game/SwipeHandler";
@@ -65,8 +66,11 @@ export default function GameScreen({ balance, onTrade }: GameScreenProps) {
   const { visibleIndicatorData, hiddenIndicatorData } = useMemo(() => {
     if (!chart) return { visibleIndicatorData: undefined, hiddenIndicatorData: undefined };
     const allCandles = [...chart.visibleCandles, ...chart.hiddenCandles];
-    const closes = allCandles.map((c) => c.close);
     const splitIdx = chart.visibleCandles.length;
+    // Averages also use the candles before the window, then drop those values
+    const warmup = chart.warmupCandles ?? [];
+    const closes = [...warmup, ...allCandles].map((c) => c.close);
+    const trim = (values: (number | null)[]) => values.slice(warmup.length);
     const visible: IndicatorData = {};
     const hidden: IndicatorData = {};
 
@@ -79,33 +83,37 @@ export default function GameScreen({ balance, onTrade }: GameScreenProps) {
       const highs = allCandles.map((c) => c.high);
       const lows = allCandles.map((c) => c.low);
       const volumes = allCandles.map((c) => c.volume ?? null);
-      const full = calculateVWAP(highs, lows, closes, volumes);
+      const full = calculateVWAP(highs, lows, allCandles.map((c) => c.close), volumes);
       visible.vwap = full.slice(0, splitIdx);
       hidden.vwap = full.slice(splitIdx);
     }
-    if (enabledIndicators.includes("ema9")) { const f = calculateEMA(closes, 9); visible.ema9 = f.slice(0, splitIdx); hidden.ema9 = f.slice(splitIdx); }
-    if (enabledIndicators.includes("ema21")) { const f = calculateEMA(closes, 21); visible.ema21 = f.slice(0, splitIdx); hidden.ema21 = f.slice(splitIdx); }
-    if (enabledIndicators.includes("sma50")) { const f = calculateSMA(closes, 50); visible.sma50 = f.slice(0, splitIdx); hidden.sma50 = f.slice(splitIdx); }
-    if (enabledIndicators.includes("sma200")) { const f = calculateSMA(closes, 200); visible.sma200 = f.slice(0, splitIdx); hidden.sma200 = f.slice(splitIdx); }
-    if (enabledIndicators.includes("rsi")) { const f = calculateRSI(closes); visible.rsi = f.slice(0, splitIdx); hidden.rsi = f.slice(splitIdx); }
+    if (enabledIndicators.includes("ema9")) { const f = trim(calculateEMA(closes, 9)); visible.ema9 = f.slice(0, splitIdx); hidden.ema9 = f.slice(splitIdx); }
+    if (enabledIndicators.includes("ema21")) { const f = trim(calculateEMA(closes, 21)); visible.ema21 = f.slice(0, splitIdx); hidden.ema21 = f.slice(splitIdx); }
+    if (enabledIndicators.includes("sma50")) { const f = trim(calculateSMA(closes, 50)); visible.sma50 = f.slice(0, splitIdx); hidden.sma50 = f.slice(splitIdx); }
+    if (enabledIndicators.includes("sma200")) { const f = trim(calculateSMA(closes, 200)); visible.sma200 = f.slice(0, splitIdx); hidden.sma200 = f.slice(splitIdx); }
+    if (enabledIndicators.includes("rsi")) { const f = trim(calculateRSI(closes)); visible.rsi = f.slice(0, splitIdx); hidden.rsi = f.slice(splitIdx); }
     if (enabledIndicators.includes("macd")) {
-      const f = calculateMACD(closes);
+      const m = calculateMACD(closes);
+      const f = { macd: trim(m.macd), signal: trim(m.signal), histogram: trim(m.histogram) };
       visible.macd = { macd: f.macd.slice(0, splitIdx), signal: f.signal.slice(0, splitIdx), histogram: f.histogram.slice(0, splitIdx) };
       hidden.macd = { macd: f.macd.slice(splitIdx), signal: f.signal.slice(splitIdx), histogram: f.histogram.slice(splitIdx) };
     }
     if (enabledIndicators.includes("bollinger")) {
-      const f = calculateBollinger(closes);
+      const b = calculateBollinger(closes);
+      const f = { upper: trim(b.upper), middle: trim(b.middle), lower: trim(b.lower) };
       visible.bollinger = { upper: f.upper.slice(0, splitIdx), middle: f.middle.slice(0, splitIdx), lower: f.lower.slice(0, splitIdx) };
       hidden.bollinger = { upper: f.upper.slice(splitIdx), middle: f.middle.slice(splitIdx), lower: f.lower.slice(splitIdx) };
     }
     return { visibleIndicatorData: visible, hiddenIndicatorData: hidden };
   }, [chart, enabledIndicators]);
 
+  // Runs again whenever the asset, timeframe or difficulty changes
   const loadChart = useCallback(() => {
+    if (!hydrated) return; // wait for the saved settings
     const params: { asset?: string; timeframe?: string; visible?: number; hidden?: number } = {};
-    if (hydrated && selectedAsset) params.asset = selectedAsset.symbol;
-    if (hydrated && selectedTimeframe) params.timeframe = selectedTimeframe;
-    if (hydrated && difficulty) {
+    if (selectedAsset) params.asset = selectedAsset.symbol;
+    if (selectedTimeframe) params.timeframe = selectedTimeframe;
+    if (difficulty) {
       const config = DIFFICULTY_CONFIG[difficulty];
       params.visible = config.visible;
       params.hidden = config.hidden;
@@ -160,32 +168,10 @@ export default function GameScreen({ balance, onTrade }: GameScreenProps) {
 
   const handleAssetSelect = useCallback((asset: Asset | null) => {
     setSelectedAsset(asset);
-    let tf = selectedTimeframe;
-    if (asset && tf) {
-      const validTFs = TIMEFRAMES_BY_TYPE[asset.type];
-      if (!validTFs.includes(tf)) { tf = null; setSelectedTimeframe(null); }
+    if (asset && selectedTimeframe && !TIMEFRAMES_BY_TYPE[asset.type].includes(selectedTimeframe)) {
+      setSelectedTimeframe(null);
     }
-    reset();
-    setTimeout(() => {
-      const params: { asset?: string; timeframe?: string; visible?: number; hidden?: number } = {};
-      if (asset) params.asset = asset.symbol;
-      if (tf) params.timeframe = tf;
-      if (difficulty) { const config = DIFFICULTY_CONFIG[difficulty]; params.visible = config.visible; params.hidden = config.hidden; }
-      fetchChart(Object.keys(params).length > 0 ? params : undefined);
-    }, 50);
-  }, [setSelectedAsset, setSelectedTimeframe, selectedTimeframe, difficulty, reset, fetchChart]);
-
-  const handleTimeframeChange = useCallback((tf: TimeFrame | null) => {
-    setSelectedTimeframe(tf);
-    reset();
-    setTimeout(() => {
-      const params: { asset?: string; timeframe?: string; visible?: number; hidden?: number } = {};
-      if (selectedAsset) params.asset = selectedAsset.symbol;
-      if (tf) params.timeframe = tf;
-      if (difficulty) { const config = DIFFICULTY_CONFIG[difficulty]; params.visible = config.visible; params.hidden = config.hidden; }
-      fetchChart(Object.keys(params).length > 0 ? params : undefined);
-    }, 50);
-  }, [setSelectedTimeframe, selectedAsset, difficulty, reset, fetchChart]);
+  }, [setSelectedAsset, setSelectedTimeframe, selectedTimeframe]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -221,18 +207,10 @@ export default function GameScreen({ balance, onTrade }: GameScreenProps) {
 
       {/* Chart area — takes all available space */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {phase === "loading" && <ChartSkeleton />}
+        {/* The skeleton is random, so it cannot be part of the prerendered page */}
+        {hydrated && phase === "loading" && !error && <ChartSkeleton />}
 
-        {error && (
-          <div className="flex h-full items-center justify-center">
-            <div className="flex flex-col items-center gap-3 px-6 text-center">
-              <p className="text-sm text-loss">{error}</p>
-              <button onClick={handleNext} className="rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white">
-                Try Again
-              </button>
-            </div>
-          </div>
-        )}
+        {error && <ChartError message={error} onRetry={handleNext} />}
 
         {chart && phase !== "loading" && (
           <>
@@ -241,21 +219,18 @@ export default function GameScreen({ balance, onTrade }: GameScreenProps) {
               timeframe={chart.timeframe}
               onAssetClick={() => setAssetPickerOpen(true)}
               candles={chart.visibleCandles}
-              rawCandles={chart.rawVisibleCandles}
-            />
-
-            {phase === "viewing" && (
-              <div className="absolute left-3 top-[2.5rem] z-10 flex items-center gap-2">
+            >
+              {phase === "viewing" && (
                 <TimeframePicker
                   value={hydrated ? selectedTimeframe : null}
-                  onChange={handleTimeframeChange}
+                  onChange={setSelectedTimeframe}
                   assetType={chart.asset.type}
                 />
-              </div>
-            )}
+              )}
+            </ChartOverlay>
 
             <SwipeHandler enabled={phase === "viewing"} onSwipe={handleSwipe}>
-              <div className="h-full px-1 pt-14 pb-1">
+              <div className="h-full px-1 pt-24 pb-1">
                 <ChartReveal
                   visibleCandles={chart.visibleCandles}
                   hiddenCandles={chart.hiddenCandles}
@@ -325,11 +300,6 @@ export default function GameScreen({ balance, onTrade }: GameScreenProps) {
                 <ConfidenceRating value={confidence} onRate={setConfidence} />
               </div>
               <div className="flex items-center gap-1 shrink-0 ml-2">
-                {([1, 2, 4] as const).map((s) => (
-                  <button key={s} onClick={() => setRevealSpeed(s)}
-                    className={cn("rounded px-1.5 py-0.5 text-[9px] font-bold", revealSpeed === s ? "bg-accent text-white" : "bg-surface-tertiary text-text-muted")}
-                  >{s}x</button>
-                ))}
                 <button onClick={() => setIndicatorOpen(true)}
                   className="ml-0.5 rounded bg-surface-tertiary px-1.5 py-0.5 text-[9px] font-bold text-text-muted border border-border hover:text-text-secondary"
                 >Ind</button>
@@ -345,7 +315,7 @@ export default function GameScreen({ balance, onTrade }: GameScreenProps) {
                 SELL <span className="text-[10px] font-bold opacity-60">SHORT</span>
               </button>
               <div className="flex flex-col items-center justify-center px-1">
-                <BetSizeSelector balance={balance} betFraction={betFraction || 0.1} leverage={leverage} onChange={setBetFraction} />
+                <BetSizeSelector balance={balance} betFraction={betFraction || 0.1} leverage={leverage} multiplier={CONFIDENCE_MULTIPLIER[confidence]} onChange={setBetFraction} />
               </div>
               <button
                 onClick={() => handleSwipe("long")}
@@ -368,6 +338,13 @@ export default function GameScreen({ balance, onTrade }: GameScreenProps) {
               {[0,1,2].map(i => <div key={i} className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" style={{animationDelay:`${i*0.2}s`}} />)}
             </div>
             <span className="text-[9px] text-text-muted">{phase === "swiped" ? "Submitting..." : "Revealing..."}</span>
+            <div className="ml-2 flex items-center gap-1">
+              {([1, 2, 4] as const).map((s) => (
+                <button key={s} onClick={() => setRevealSpeed(s)} aria-label={`Reveal speed ${s}x`}
+                  className={cn("rounded px-1.5 py-0.5 text-[9px] font-bold", revealSpeed === s ? "bg-accent text-white" : "bg-surface-tertiary text-text-muted")}
+                >{s}x</button>
+              ))}
+            </div>
           </div>
         )}
 

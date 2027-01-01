@@ -8,14 +8,16 @@ interface FetchChartParams {
   timeframe?: string;
   visible?: number;
   hidden?: number;
+  /** Daily challenge date; the server then decides everything from it and the round */
+  daily?: string;
+  round?: number;
 }
 
-function buildUrl(params?: FetchChartParams): string {
+function buildUrl(params: FetchChartParams = {}): string {
   const searchParams = new URLSearchParams();
-  if (params?.asset) searchParams.set("asset", params.asset);
-  if (params?.timeframe) searchParams.set("timeframe", params.timeframe);
-  if (params?.visible) searchParams.set("visible", params.visible.toString());
-  if (params?.hidden) searchParams.set("hidden", params.hidden.toString());
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") searchParams.set(key, String(value));
+  }
   const query = searchParams.toString();
   return `/api/charts${query ? `?${query}` : ""}`;
 }
@@ -32,66 +34,51 @@ function isValidChart(data: unknown): data is ChartData {
   );
 }
 
+async function requestChart(url: string): Promise<ChartData> {
+  const res = await fetch(url);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error ?? "Failed to fetch chart");
+  if (!isValidChart(data)) throw new Error("Invalid chart data received");
+  return data;
+}
+
 export function useChart() {
   const [chart, setChart] = useState<ChartData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const prefetchRef = useRef<Promise<ChartData | null> | null>(null);
-  const lastParamsRef = useRef<FetchChartParams | undefined>(undefined);
+  const prefetchRef = useRef<{ url: string; chart: Promise<ChartData | null> } | null>(null);
+  const lastUrlRef = useRef(buildUrl());
+  const requestRef = useRef(0);
 
   const fetchChart = useCallback(async (params?: FetchChartParams) => {
+    const url = buildUrl(params);
+    const request = ++requestRef.current;
+    const prefetched = prefetchRef.current;
+    prefetchRef.current = null;
+    lastUrlRef.current = url;
+
+    // Clear the old chart so that a failed request cannot bring it back
+    setChart(null);
     setLoading(true);
     setError(null);
-    lastParamsRef.current = params;
 
     try {
-      // Check if we have a prefetched chart ready
-      if (prefetchRef.current) {
-        const prefetched = prefetchRef.current;
-        prefetchRef.current = null;
-        try {
-          const data = await prefetched;
-          if (isValidChart(data)) {
-            setChart(data);
-            setLoading(false);
-            return;
-          }
-          // Invalid prefetch data, fall through to normal fetch
-        } catch {
-          // Prefetch failed, fall through to normal fetch
-        }
-      }
-
-      const url = buildUrl(params);
-      const res = await fetch(url);
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error ?? "Failed to fetch chart");
-      }
-      const data: ChartData = await res.json();
-      if (!isValidChart(data)) {
-        throw new Error("Invalid chart data received");
-      }
+      // A prefetched chart only counts if it was for these same settings
+      const ready = prefetched?.url === url ? await prefetched.chart : null;
+      const data = ready ?? (await requestChart(url));
+      if (request !== requestRef.current) return; // a newer request took over
       setChart(data);
     } catch (err) {
+      if (request !== requestRef.current) return;
       setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   }, []);
 
-  // Start prefetching the next chart in background
-  const prefetchNext = useCallback((params?: FetchChartParams) => {
-    const url = buildUrl(params ?? lastParamsRef.current);
-    prefetchRef.current = fetch(url)
-      .then((res) => {
-        if (!res.ok) throw new Error("Prefetch failed");
-        return res.json() as Promise<ChartData>;
-      })
-      .catch(() => {
-        prefetchRef.current = null;
-        return null;
-      });
+  // Start loading the next chart in the background, with the current settings
+  const prefetchNext = useCallback(() => {
+    const url = lastUrlRef.current;
+    prefetchRef.current = { url, chart: requestChart(url).catch(() => null) };
   }, []);
 
   return { chart, loading, error, fetchChart, prefetchNext };

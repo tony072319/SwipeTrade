@@ -85,7 +85,7 @@ export default function ProfilePage() {
             Sign in to save your progress
           </p>
           <p className="mt-1 text-xs text-text-muted">
-            Sync across devices and compete on leaderboards
+            Keep a copy of your trades in your account
           </p>
           <div className="mt-3">
             <SignInButton size="sm" />

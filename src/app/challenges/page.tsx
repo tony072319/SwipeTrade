@@ -6,6 +6,7 @@ import { useGameStore } from "@/stores/game-store";
 import { useHydration } from "@/hooks/useHydration";
 import { calculateTrade } from "@/lib/game/engine";
 import { formatCurrency, cn } from "@/lib/utils";
+import ChartError from "@/components/chart/ChartError";
 import ChartReveal from "@/components/chart/ChartReveal";
 import ChartOverlay from "@/components/chart/ChartOverlay";
 import SwipeHandler from "@/components/game/SwipeHandler";
@@ -154,7 +155,7 @@ const DIFFICULTY_COLORS = {
 
 export default function ChallengesPage() {
   const hydrated = useHydration();
-  const { chart: chartData, loading, fetchChart } = useChart();
+  const { chart: chartData, loading, error, fetchChart } = useChart();
   const {
     phase,
     chart,
@@ -320,7 +321,9 @@ export default function ChallengesPage() {
 
         {/* Chart area */}
         <div className="relative min-h-0 flex-1 overflow-hidden">
-          {phase === "loading" && (
+          {error && <ChartError message={error} onRetry={handleRetry} />}
+
+          {phase === "loading" && !error && (
             <div className="flex h-full items-center justify-center">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-accent" />
             </div>

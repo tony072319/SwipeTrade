@@ -41,6 +41,7 @@ export default function TimeframePicker({
           <button
             key={tf}
             onClick={() => onChange(tf)}
+            aria-label={TIMEFRAME_LABELS[tf]}
             className={cn(
               "rounded-md px-2 py-1 text-[10px] font-bold transition-all",
               isSelected
@@ -48,7 +49,7 @@ export default function TimeframePicker({
                 : "bg-surface-tertiary text-text-muted hover:text-text-secondary",
             )}
           >
-            {TIMEFRAME_LABELS[tf]}
+            {tf}
           </button>
         );
       })}

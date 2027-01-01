@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import type { Trade } from "@/types/trade";
 import { useNotesStore } from "@/stores/notes-store";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, cn, formatPrice } from "@/lib/utils";
 
 interface TradeHistoryProps {
   trades: Trade[];
@@ -39,13 +39,13 @@ function TradeDetailRow({ trade }: { trade: Trade }) {
               />
               <div className="absolute inset-0 flex items-center justify-between px-2">
                 <span className="text-[10px] font-mono font-bold text-text-primary">
-                  {formatPrice(trade.entryPrice)}
+                  ${formatPrice(trade.entryPrice)}
                 </span>
                 <svg width="16" height="8" viewBox="0 0 16 8" className={cn("shrink-0", isUp ? "text-profit" : "text-loss")}>
                   <path d="M0 4h14M10 0l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" />
                 </svg>
                 <span className={cn("text-[10px] font-mono font-bold", isUp ? "text-profit" : "text-loss")}>
-                  {formatPrice(trade.exitPrice)}
+                  ${formatPrice(trade.exitPrice)}
                 </span>
               </div>
             </div>
@@ -158,12 +158,6 @@ function TradeDetailRow({ trade }: { trade: Trade }) {
       </div>
     </div>
   );
-}
-
-function formatPrice(price: number): string {
-  if (price >= 1000) return `$${price.toFixed(0)}`;
-  if (price >= 1) return `$${price.toFixed(2)}`;
-  return `$${price.toFixed(4)}`;
 }
 
 export default function TradeHistory({ trades }: TradeHistoryProps) {

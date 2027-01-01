@@ -25,3 +25,17 @@ export function formatCompactNumber(value: number): string {
     maximumFractionDigits: 1,
   }).format(value);
 }
+
+/** Decimals needed to show a price: cents for most, more for sub-$1 coins. */
+export function getPriceDecimals(price: number): number {
+  if (!(price > 0) || price >= 1) return 2;
+  return Math.min(8, 3 - Math.floor(Math.log10(price)));
+}
+
+export function formatPrice(price: number): string {
+  const decimals = getPriceDecimals(price);
+  return price.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}

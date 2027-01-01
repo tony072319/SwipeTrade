@@ -8,6 +8,8 @@ import {
   type CandlestickData,
   type LineData,
   type HistogramData,
+  type IPriceLine,
+  type WhitespaceData,
   type Time,
   ColorType,
   LineStyle,
@@ -17,6 +19,7 @@ import type { Candle } from "@/types/chart";
 import type { IndicatorData } from "@/types/chart";
 import type { IndicatorId } from "@/stores/settings-store";
 import { CANDLE_REVEAL_INTERVAL_MS } from "@/lib/game/constants";
+import { formatPrice, getPriceDecimals } from "@/lib/utils";
 
 interface ChartRevealProps {
   visibleCandles: Candle[];
@@ -30,6 +33,9 @@ interface ChartRevealProps {
   revealSpeed?: 1 | 2 | 4;
 }
 
+// Shared default: a new array on every render would rebuild the chart each time
+const NO_INDICATORS: IndicatorId[] = [];
+
 function candleToLW(candle: Candle): CandlestickData<Time> {
   return {
     time: candle.time as Time,
@@ -40,9 +46,9 @@ function candleToLW(candle: Candle): CandlestickData<Time> {
   };
 }
 
-function linePoint(time: number, value: number | null): LineData<Time> | null {
-  if (value === null) return null;
-  return { time: time as Time, value };
+// Missing values become blank points, so every pane keeps the same time axis
+function linePoint(time: number, value: number | null): LineData<Time> | WhitespaceData<Time> {
+  return value === null ? { time: time as Time } : { time: time as Time, value };
 }
 
 export default function ChartReveal({
@@ -51,7 +57,7 @@ export default function ChartReveal({
   revealing,
   onRevealComplete,
   entryPrice,
-  enabledIndicators = [],
+  enabledIndicators = NO_INDICATORS,
   visibleIndicatorData,
   hiddenIndicatorData,
   revealSpeed = 1,
@@ -114,12 +120,14 @@ export default function ChartReveal({
       timeScale: {
         borderColor,
         timeVisible: true,
+        shiftVisibleRangeOnNewBar: false,
         secondsVisible: false,
       },
       handleScroll: false,
       handleScale: false,
     };
 
+    const priceDecimals = getPriceDecimals(visibleCandles[0]?.close ?? 1);
     const chart = createChart(container, chartOptions);
 
     const series = chart.addCandlestickSeries({
@@ -129,21 +137,14 @@ export default function ChartReveal({
       borderDownColor: "#ff4757",
       wickUpColor: "#00dc8280",
       wickDownColor: "#ff475780",
+      priceFormat: {
+        type: "price",
+        precision: priceDecimals,
+        minMove: 10 ** -priceDecimals,
+      },
     });
 
     series.setData(visibleCandles.map(candleToLW));
-
-    // Draw entry price line if provided
-    if (entryPrice) {
-      series.createPriceLine({
-        price: entryPrice,
-        color: "#fbbf24",
-        lineWidth: 2,
-        lineStyle: 2,
-        axisLabelVisible: true,
-        title: "▶ ENTRY",
-      });
-    }
 
     // Add vertical marker at the decision point (last visible candle)
     if (visibleCandles.length > 0) {
@@ -159,11 +160,14 @@ export default function ChartReveal({
       ]);
     }
 
-    // Fit content first, then add right offset for hidden candles space
-    chart.timeScale().fitContent();
-    chart.timeScale().applyOptions({
-      rightOffset: hiddenCandles.length + 5,
-    });
+    // Show the visible candles and leave room for all the hidden ones, so the
+    // reveal fills the empty space and the last candle is never off screen
+    const showWholeWindow = (target: IChartApi) =>
+      target.timeScale().setVisibleLogicalRange({
+        from: -1,
+        to: visibleCandles.length + hiddenCandles.length + 1,
+      });
+    showWholeWindow(chart);
 
     // Add volume histogram if enabled
     if (enabledIndicators.includes("volume") && visibleIndicatorData?.volume) {
@@ -203,8 +207,7 @@ export default function ChartReveal({
         lastValueVisible: false,
       });
       const data = visibleCandles
-        .map((c, i) => linePoint(c.time, visibleIndicatorData.vwap![i]))
-        .filter((p): p is LineData<Time> => p !== null);
+        .map((c, i) => linePoint(c.time, visibleIndicatorData.vwap![i]));
       vwapSeries.setData(data);
       newOverlaySeries.set("vwap", vwapSeries);
     }
@@ -217,8 +220,7 @@ export default function ChartReveal({
         lastValueVisible: false,
       });
       const data = visibleCandles
-        .map((c, i) => linePoint(c.time, visibleIndicatorData.ema9![i]))
-        .filter((p): p is LineData<Time> => p !== null);
+        .map((c, i) => linePoint(c.time, visibleIndicatorData.ema9![i]));
       ema9Series.setData(data);
       newOverlaySeries.set("ema9", ema9Series);
     }
@@ -231,8 +233,7 @@ export default function ChartReveal({
         lastValueVisible: false,
       });
       const data = visibleCandles
-        .map((c, i) => linePoint(c.time, visibleIndicatorData.ema21![i]))
-        .filter((p): p is LineData<Time> => p !== null);
+        .map((c, i) => linePoint(c.time, visibleIndicatorData.ema21![i]));
       ema21Series.setData(data);
       newOverlaySeries.set("ema21", ema21Series);
     }
@@ -245,8 +246,7 @@ export default function ChartReveal({
         lastValueVisible: false,
       });
       const data = visibleCandles
-        .map((c, i) => linePoint(c.time, visibleIndicatorData.sma50![i]))
-        .filter((p): p is LineData<Time> => p !== null);
+        .map((c, i) => linePoint(c.time, visibleIndicatorData.sma50![i]));
       sma50Series.setData(data);
       newOverlaySeries.set("sma50", sma50Series);
     }
@@ -259,8 +259,7 @@ export default function ChartReveal({
         lastValueVisible: false,
       });
       const data = visibleCandles
-        .map((c, i) => linePoint(c.time, visibleIndicatorData.sma200![i]))
-        .filter((p): p is LineData<Time> => p !== null);
+        .map((c, i) => linePoint(c.time, visibleIndicatorData.sma200![i]));
       sma200Series.setData(data);
       newOverlaySeries.set("sma200", sma200Series);
     }
@@ -290,18 +289,15 @@ export default function ChartReveal({
 
       upperSeries.setData(
         visibleCandles
-          .map((c, i) => linePoint(c.time, boll.upper[i]))
-          .filter((p): p is LineData<Time> => p !== null),
+          .map((c, i) => linePoint(c.time, boll.upper[i])),
       );
       lowerSeries.setData(
         visibleCandles
-          .map((c, i) => linePoint(c.time, boll.lower[i]))
-          .filter((p): p is LineData<Time> => p !== null),
+          .map((c, i) => linePoint(c.time, boll.lower[i])),
       );
       middleSeries.setData(
         visibleCandles
-          .map((c, i) => linePoint(c.time, boll.middle[i]))
-          .filter((p): p is LineData<Time> => p !== null),
+          .map((c, i) => linePoint(c.time, boll.middle[i])),
       );
 
       newOverlaySeries.set("bollinger_upper", upperSeries);
@@ -335,7 +331,7 @@ export default function ChartReveal({
           borderColor,
           scaleMargins: { top: 0.05, bottom: 0.05 },
         },
-        timeScale: { visible: false },
+        timeScale: { visible: false, shiftVisibleRangeOnNewBar: false },
         handleScroll: false,
         handleScale: false,
         crosshair: {
@@ -356,17 +352,13 @@ export default function ChartReveal({
       rsiSeries.createPriceLine({ price: 30, color: "#00dc8240", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
 
       const rsiData = visibleCandles
-        .map((c, i) => linePoint(c.time, visibleIndicatorData.rsi![i]))
-        .filter((p): p is LineData<Time> => p !== null);
+        .map((c, i) => linePoint(c.time, visibleIndicatorData.rsi![i]));
       rsiSeries.setData(rsiData);
 
       rsiChartRef.current = rsiChart;
       rsiSeriesRef.current = rsiSeries;
 
-      rsiChart.timeScale().fitContent();
-      rsiChart.timeScale().applyOptions({
-        rightOffset: hiddenCandles.length + 5,
-      });
+      showWholeWindow(rsiChart);
     }
 
     // MACD sub-chart
@@ -389,7 +381,7 @@ export default function ChartReveal({
           borderColor,
           scaleMargins: { top: 0.1, bottom: 0.1 },
         },
-        timeScale: { visible: false },
+        timeScale: { visible: false, shiftVisibleRangeOnNewBar: false },
         handleScroll: false,
         handleScale: false,
         crosshair: {
@@ -416,24 +408,21 @@ export default function ChartReveal({
       });
 
       const macd = visibleIndicatorData.macd;
-      const histData: HistogramData<Time>[] = [];
+      const histData: (HistogramData<Time> | WhitespaceData<Time>)[] = [];
       for (let i = 0; i < visibleCandles.length; i++) {
         const v = macd.histogram[i];
-        if (v !== null) {
-          histData.push({ time: visibleCandles[i].time as Time, value: v, color: v >= 0 ? "#00dc8280" : "#ff475780" });
-        }
+        const time = visibleCandles[i].time as Time;
+        histData.push(v === null ? { time } : { time, value: v, color: v >= 0 ? "#00dc8280" : "#ff475780" });
       }
       macdHist.setData(histData);
 
       macdLine.setData(
         visibleCandles
-          .map((c, i) => linePoint(c.time, macd.macd[i]))
-          .filter((p): p is LineData<Time> => p !== null),
+          .map((c, i) => linePoint(c.time, macd.macd[i])),
       );
       macdSignal.setData(
         visibleCandles
-          .map((c, i) => linePoint(c.time, macd.signal[i]))
-          .filter((p): p is LineData<Time> => p !== null),
+          .map((c, i) => linePoint(c.time, macd.signal[i])),
       );
 
       macdChartRef.current = macdChart;
@@ -441,10 +430,7 @@ export default function ChartReveal({
       macdSignalSeriesRef.current = macdSignal;
       macdHistSeriesRef.current = macdHist;
 
-      macdChart.timeScale().fitContent();
-      macdChart.timeScale().applyOptions({
-        rightOffset: hiddenCandles.length + 5,
-      });
+      showWholeWindow(macdChart);
     }
 
     const resizeObserver = new ResizeObserver((entries) => {
@@ -452,10 +438,13 @@ export default function ChartReveal({
         const { width, height } = entry.contentRect;
         if (entry.target === container) {
           chart.applyOptions({ width, height });
+          showWholeWindow(chart);
         } else if (entry.target === rsiContainerRef.current && rsiChart) {
           rsiChart.applyOptions({ width });
+          showWholeWindow(rsiChart);
         } else if (entry.target === macdContainerRef.current && macdChart) {
           macdChart.applyOptions({ width });
+          showWholeWindow(macdChart);
         }
       }
     });
@@ -482,8 +471,28 @@ export default function ChartReveal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleCandles, hiddenCandles, enabledIndicators, visibleIndicatorData]);
 
-  const handleRevealComplete = useCallback(() => {
-    onRevealComplete();
+  // Mark the entry price once the player has traded
+  useEffect(() => {
+    const series = seriesRef.current;
+    if (!series || entryPrice === undefined) return;
+    const line: IPriceLine = series.createPriceLine({
+      price: entryPrice,
+      color: "#fbbf24",
+      lineWidth: 2,
+      lineStyle: 2,
+      axisLabelVisible: true,
+      title: "▶ ENTRY",
+    });
+    return () => {
+      // The series is gone if the chart was rebuilt or unmounted
+      if (seriesRef.current === series) series.removePriceLine(line);
+    };
+  }, [entryPrice, visibleCandles, hiddenCandles, enabledIndicators, visibleIndicatorData]);
+
+  // Kept in a ref so that a new callback never restarts a running reveal
+  const onRevealCompleteRef = useRef(onRevealComplete);
+  useEffect(() => {
+    onRevealCompleteRef.current = onRevealComplete;
   }, [onRevealComplete]);
 
   // Reveal a single candle + all its indicators
@@ -561,14 +570,14 @@ export default function ChartReveal({
 
     revealIndexRef.current = hiddenCandles.length;
     setRevealedCount(hiddenCandles.length);
-    handleRevealComplete();
-  }, [hiddenCandles, revealCandle, handleRevealComplete]);
+    onRevealCompleteRef.current();
+  }, [hiddenCandles, revealCandle]);
 
   // Handle reveal animation with requestAnimationFrame for smoother pacing
   useEffect(() => {
     if (!revealing || !seriesRef.current) return;
 
-    revealIndexRef.current = 0;
+    // The index is not reset here: changing speed continues where it was
     const intervalMs = CANDLE_REVEAL_INTERVAL_MS / revealSpeed;
     let lastTime = 0;
     let rafId: number;
@@ -582,7 +591,7 @@ export default function ChartReveal({
 
         const idx = revealIndexRef.current;
         if (idx >= hiddenCandles.length) {
-          handleRevealComplete();
+          onRevealCompleteRef.current();
           return;
         }
 
@@ -590,10 +599,6 @@ export default function ChartReveal({
         revealIndexRef.current++;
         setRevealedCount(revealIndexRef.current);
 
-        // Auto-scroll chart to keep revealed candles in view
-        chartRef.current?.timeScale().scrollToPosition(-2, false);
-        rsiChartRef.current?.timeScale().scrollToPosition(-2, false);
-        macdChartRef.current?.timeScale().scrollToPosition(-2, false);
       }
 
       rafId = requestAnimationFrame(tick);
@@ -604,7 +609,7 @@ export default function ChartReveal({
     return () => {
       cancelAnimationFrame(rafId);
     };
-  }, [revealing, hiddenCandles, hiddenIndicatorData, handleRevealComplete, revealSpeed, revealCandle]);
+  }, [revealing, hiddenCandles, revealSpeed, revealCandle]);
 
   return (
     <div className="relative flex h-full w-full flex-col">
@@ -642,7 +647,7 @@ export default function ChartReveal({
                   isUp ? "bg-profit/15 border-profit/30" : "bg-loss/15 border-loss/30"
                 }`}>
                   <span className={`text-xs font-bold tabular-nums ${isUp ? "text-profit" : "text-loss"}`}>
-                    ${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ${formatPrice(currentPrice)}
                   </span>
                   <span className={`text-[10px] font-bold tabular-nums ${isUp ? "text-profit/70" : "text-loss/70"}`}>
                     {isUp ? "+" : ""}{pnlPct.toFixed(2)}%

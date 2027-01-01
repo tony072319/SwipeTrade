@@ -6,7 +6,6 @@ export interface Asset {
   symbol: string;
   name: string;
   type: AssetType;
-  coingeckoId?: string; // for crypto assets
 }
 
 export interface Candle {
@@ -23,8 +22,17 @@ export interface ChartData {
   timeframe: TimeFrame;
   visibleCandles: Candle[];
   hiddenCandles: Candle[];
-  /** Original candles before body-size nudging — use for pattern detection */
-  rawVisibleCandles?: Candle[];
+  /** Candles just before the visible ones, used only to compute indicators */
+  warmupCandles?: Candle[];
+}
+
+export interface Quote {
+  symbol: string;
+  name: string;
+  price: number;
+  /** Percent change since the previous close (stocks) or over 24 hours (crypto) */
+  change: number;
+  sparkline: number[];
 }
 
 export interface IndicatorData {

@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { getDailyDate } from "@/lib/game/daily";
 import { DAILY_CHALLENGE_COUNT } from "@/lib/game/constants";
 
 interface DailyResult {
@@ -34,9 +35,6 @@ interface DailyStore {
   isCompletedToday: (date: string) => boolean;
 }
 
-function getTodayString() {
-  return new Date().toISOString().split("T")[0];
-}
 
 export const useDailyStore = create<DailyStore>()(
   persist(
@@ -75,7 +73,7 @@ export const useDailyStore = create<DailyStore>()(
       completeDaily: () => {
         const state = get();
         const result: DailyResult = {
-          date: state.currentDate || getTodayString(),
+          date: state.currentDate || getDailyDate(),
           totalPnl: state.totalPnl,
           tradesWon: state.tradesWon,
           totalTrades: state.trades.length,
@@ -90,7 +88,7 @@ export const useDailyStore = create<DailyStore>()(
 
       getTodayResult: () => {
         const state = get();
-        const today = getTodayString();
+        const today = getDailyDate();
         return state.pastResults.find((r) => r.date === today) || null;
       },
 

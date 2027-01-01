@@ -2,19 +2,16 @@
 
 import { useState, useEffect } from "react";
 
-const CURRENT_VERSION = "1.5.0";
+const CURRENT_VERSION = "1.6.0";
 
 const UPDATES = [
-  "100+ Assets: Telecom, real estate, materials, transport & growth stocks",
-  "VWAP Indicator: Volume-weighted average price overlay",
-  "Volume Default: Volume bars now enabled by default",
-  "ETF Tab: Dedicated ETF category in asset picker",
-  "12 Challenge Scenarios: ETF, gold, healthcare, energy, DeFi & more",
-  "Data Reliability: Retry logic for Yahoo Finance & CoinGecko APIs",
-  "Better Caching: Smarter server-side caching with TTL",
-  "Keyboard Shortcuts: Arrow keys / S/L to trade, Space for next",
-  "Skip Animation: Fast-forward reveal with the Skip button",
-  "Confidence Tracking: Rate your confidence and track calibration",
+  "Daily, Speed and Challenge modes fixed: the reveal now plays to the end",
+  "Daily Challenge: the same 10 charts for every player",
+  "Real crypto candles: true 1m to 1D timeframes, with volume",
+  "Stock charts now use regular market hours only",
+  "Entry line: see the price you entered at on the chart",
+  "P&L always uses real, unadjusted market prices",
+  "Real prices in the ticker and Market Watch",
 ];
 
 export default function WhatsNew() {

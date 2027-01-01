@@ -1,39 +1,39 @@
-import type { Asset, TimeFrame } from "@/types/chart";
+import type { Asset, AssetType, TimeFrame } from "@/types/chart";
 
 export const CRYPTO_ASSETS: Asset[] = [
   // Top 20 by market cap
-  { symbol: "BTC", name: "Bitcoin", type: "crypto", coingeckoId: "bitcoin" },
-  { symbol: "ETH", name: "Ethereum", type: "crypto", coingeckoId: "ethereum" },
-  { symbol: "SOL", name: "Solana", type: "crypto", coingeckoId: "solana" },
-  { symbol: "BNB", name: "BNB", type: "crypto", coingeckoId: "binancecoin" },
-  { symbol: "XRP", name: "XRP", type: "crypto", coingeckoId: "ripple" },
-  { symbol: "ADA", name: "Cardano", type: "crypto", coingeckoId: "cardano" },
-  { symbol: "DOGE", name: "Dogecoin", type: "crypto", coingeckoId: "dogecoin" },
-  { symbol: "AVAX", name: "Avalanche", type: "crypto", coingeckoId: "avalanche-2" },
-  { symbol: "DOT", name: "Polkadot", type: "crypto", coingeckoId: "polkadot" },
-  { symbol: "MATIC", name: "Polygon", type: "crypto", coingeckoId: "matic-network" },
-  { symbol: "LINK", name: "Chainlink", type: "crypto", coingeckoId: "chainlink" },
-  { symbol: "UNI", name: "Uniswap", type: "crypto", coingeckoId: "uniswap" },
-  { symbol: "ATOM", name: "Cosmos", type: "crypto", coingeckoId: "cosmos" },
-  { symbol: "LTC", name: "Litecoin", type: "crypto", coingeckoId: "litecoin" },
-  { symbol: "NEAR", name: "NEAR", type: "crypto", coingeckoId: "near" },
+  { symbol: "BTC", name: "Bitcoin", type: "crypto" },
+  { symbol: "ETH", name: "Ethereum", type: "crypto" },
+  { symbol: "SOL", name: "Solana", type: "crypto" },
+  { symbol: "BNB", name: "BNB", type: "crypto" },
+  { symbol: "XRP", name: "XRP", type: "crypto" },
+  { symbol: "ADA", name: "Cardano", type: "crypto" },
+  { symbol: "DOGE", name: "Dogecoin", type: "crypto" },
+  { symbol: "AVAX", name: "Avalanche", type: "crypto" },
+  { symbol: "DOT", name: "Polkadot", type: "crypto" },
+  { symbol: "POL", name: "Polygon", type: "crypto" },
+  { symbol: "LINK", name: "Chainlink", type: "crypto" },
+  { symbol: "UNI", name: "Uniswap", type: "crypto" },
+  { symbol: "ATOM", name: "Cosmos", type: "crypto" },
+  { symbol: "LTC", name: "Litecoin", type: "crypto" },
+  { symbol: "NEAR", name: "NEAR", type: "crypto" },
   // Additional popular coins
-  { symbol: "TRX", name: "TRON", type: "crypto", coingeckoId: "tron" },
-  { symbol: "SHIB", name: "Shiba Inu", type: "crypto", coingeckoId: "shiba-inu" },
-  { symbol: "APT", name: "Aptos", type: "crypto", coingeckoId: "aptos" },
-  { symbol: "FIL", name: "Filecoin", type: "crypto", coingeckoId: "filecoin" },
-  { symbol: "ARB", name: "Arbitrum", type: "crypto", coingeckoId: "arbitrum" },
-  { symbol: "OP", name: "Optimism", type: "crypto", coingeckoId: "optimism" },
-  { symbol: "SUI", name: "Sui", type: "crypto", coingeckoId: "sui" },
-  { symbol: "INJ", name: "Injective", type: "crypto", coingeckoId: "injective-protocol" },
-  { symbol: "AAVE", name: "Aave", type: "crypto", coingeckoId: "aave" },
-  { symbol: "MKR", name: "Maker", type: "crypto", coingeckoId: "maker" },
-  { symbol: "PEPE", name: "Pepe", type: "crypto", coingeckoId: "pepe" },
-  { symbol: "RENDER", name: "Render", type: "crypto", coingeckoId: "render-token" },
-  { symbol: "FET", name: "Fetch.ai", type: "crypto", coingeckoId: "fetch-ai" },
-  { symbol: "ALGO", name: "Algorand", type: "crypto", coingeckoId: "algorand" },
-  { symbol: "HBAR", name: "Hedera", type: "crypto", coingeckoId: "hedera-hashgraph" },
-  { symbol: "XLM", name: "Stellar", type: "crypto", coingeckoId: "stellar" },
+  { symbol: "TRX", name: "TRON", type: "crypto" },
+  { symbol: "SHIB", name: "Shiba Inu", type: "crypto" },
+  { symbol: "APT", name: "Aptos", type: "crypto" },
+  { symbol: "FIL", name: "Filecoin", type: "crypto" },
+  { symbol: "ARB", name: "Arbitrum", type: "crypto" },
+  { symbol: "OP", name: "Optimism", type: "crypto" },
+  { symbol: "SUI", name: "Sui", type: "crypto" },
+  { symbol: "INJ", name: "Injective", type: "crypto" },
+  { symbol: "AAVE", name: "Aave", type: "crypto" },
+  { symbol: "SKY", name: "Sky (Maker)", type: "crypto" },
+  { symbol: "PEPE", name: "Pepe", type: "crypto" },
+  { symbol: "RENDER", name: "Render", type: "crypto" },
+  { symbol: "FET", name: "Fetch.ai", type: "crypto" },
+  { symbol: "ALGO", name: "Algorand", type: "crypto" },
+  { symbol: "HBAR", name: "Hedera", type: "crypto" },
+  { symbol: "XLM", name: "Stellar", type: "crypto" },
 ];
 
 export const STOCK_ASSETS: Asset[] = [
@@ -57,10 +57,9 @@ export const STOCK_ASSETS: Asset[] = [
   { symbol: "MU", name: "Micron", type: "stock" },
   { symbol: "UBER", name: "Uber", type: "stock" },
   { symbol: "SHOP", name: "Shopify", type: "stock" },
-  { symbol: "SQ", name: "Block", type: "stock" },
+  { symbol: "XYZ", name: "Block", type: "stock" },
   { symbol: "PLTR", name: "Palantir", type: "stock" },
   { symbol: "SNAP", name: "Snap", type: "stock" },
-  { symbol: "ROKU", name: "Roku", type: "stock" },
   // Finance
   { symbol: "JPM", name: "JPMorgan", type: "stock" },
   { symbol: "V", name: "Visa", type: "stock" },
@@ -129,10 +128,16 @@ export const STOCK_ASSETS: Asset[] = [
 
 export const ALL_ASSETS: Asset[] = [...CRYPTO_ASSETS, ...STOCK_ASSETS];
 
-// CoinGecko free tier doesn't support granular intraday OHLC
-// Crypto: 1h, 4h, 1D only. Stocks: all timeframes.
-export const TIMEFRAMES_BY_TYPE: Record<string, TimeFrame[]> = {
-  crypto: ["1h", "4h", "1D"],
+// Tickers that were renamed. Players may still have the old ones saved.
+const RENAMED: Record<string, string> = { MATIC: "POL", MKR: "SKY", SQ: "XYZ" };
+
+export function findAsset(symbol: string): Asset | undefined {
+  const current = RENAMED[symbol] ?? symbol;
+  return ALL_ASSETS.find((a) => a.symbol === current);
+}
+
+export const TIMEFRAMES_BY_TYPE: Record<AssetType, TimeFrame[]> = {
+  crypto: ["1m", "5m", "15m", "1h", "4h", "1D"],
   stock: ["1m", "5m", "15m", "1h", "4h", "1D"],
 };
 

@@ -7,6 +7,8 @@ interface BetSizeSelectorProps {
   balance: number;
   betFraction: number;
   leverage?: number;
+  /** Confidence multiplier applied to the bet */
+  multiplier?: number;
   onChange: (fraction: number) => void;
 }
 
@@ -16,9 +18,9 @@ const BET_OPTIONS = [
   { fraction: 0.5, label: "50%" },
 ];
 
-export default function BetSizeSelector({ balance, betFraction, leverage = 1, onChange }: BetSizeSelectorProps) {
-  const betAmount = Math.round(balance * betFraction * 100) / 100;
-  const isHighRisk = betFraction * leverage >= 0.5;
+export default function BetSizeSelector({ balance, betFraction, leverage = 1, multiplier = 1, onChange }: BetSizeSelectorProps) {
+  const betAmount = Math.round(balance * betFraction * multiplier * 100) / 100;
+  const isHighRisk = betFraction * multiplier * leverage >= 0.5;
 
   return (
     <div className="flex flex-col items-center gap-0.5">

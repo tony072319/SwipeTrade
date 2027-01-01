@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { TradeResult as TradeResultType } from "@/types/trade";
 import { usePortfolioStore } from "@/stores/portfolio-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { formatCurrency, formatPercent, cn } from "@/lib/utils";
+import { formatCurrency, formatPercent, formatPrice, cn } from "@/lib/utils";
 import { playWinSound, playLossSound, playBigWinSound, playStreakSound } from "@/lib/sounds";
 
 interface TradeResultProps {
@@ -46,6 +46,7 @@ export default function TradeResult({
   onReviewChart,
 }: TradeResultProps) {
   const [animatedPnl, setAnimatedPnl] = useState(0);
+  const priceMove = (result.exitPrice - result.entryPrice) / result.entryPrice;
   const [visible, setVisible] = useState(false);
   const currentStreak = usePortfolioStore((s) => s.currentStreak);
   const hapticEnabled = useSettingsStore((s) => s.hapticEnabled);
@@ -58,7 +59,7 @@ export default function TradeResult({
     }
     if (result.isWin) {
       // Play different sounds based on win magnitude
-      if (result.pnlPercent > 5) playBigWinSound();
+      if (result.pnlPercent > 0.05) playBigWinSound();
       else playWinSound();
     } else {
       playLossSound();
@@ -197,13 +198,13 @@ export default function TradeResult({
           <div className="flex justify-between text-sm">
             <span className="text-text-muted">Entry</span>
             <span className="font-mono font-medium text-text-primary">
-              {formatCurrency(result.entryPrice)}
+              ${formatPrice(result.entryPrice)}
             </span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-text-muted">Exit</span>
             <span className="font-mono font-medium text-text-primary">
-              {formatCurrency(result.exitPrice)}
+              ${formatPrice(result.exitPrice)}
             </span>
           </div>
           <div className="flex justify-between text-sm">
@@ -216,9 +217,9 @@ export default function TradeResult({
             <span className="text-text-muted">Price Move</span>
             <span className={cn(
               "font-mono font-medium",
-              result.pnlPercent >= 0 ? "text-profit" : "text-loss",
+              priceMove >= 0 ? "text-profit" : "text-loss",
             )}>
-              {result.pnlPercent >= 0 ? "+" : ""}{(((result.exitPrice - result.entryPrice) / result.entryPrice) * 100).toFixed(2)}%
+              {formatPercent(priceMove)}
             </span>
           </div>
           <div className="border-t border-border pt-2 flex justify-between text-sm">

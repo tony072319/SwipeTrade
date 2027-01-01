@@ -3,18 +3,23 @@
 import { useState, useEffect } from "react";
 
 function getMarketStatus(): { us: boolean; crypto: boolean; label: string } {
-  const now = new Date();
-  const utcHour = now.getUTCHours();
-  const utcMin = now.getUTCMinutes();
-  const day = now.getUTCDay(); // 0=Sun, 6=Sat
+  // Read the clock in New York so that daylight saving time is handled
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "numeric",
+    minute: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const minutes = Number(part("hour")) * 60 + Number(part("minute"));
 
   // Crypto is 24/7
   const crypto = true;
 
-  // US market: Mon-Fri, 9:30 AM - 4:00 PM ET (14:30 - 21:00 UTC)
-  const isWeekday = day >= 1 && day <= 5;
-  const utcMinutes = utcHour * 60 + utcMin;
-  const us = isWeekday && utcMinutes >= 870 && utcMinutes < 1260; // 14:30=870, 21:00=1260
+  // US market: Mon-Fri, 9:30 AM - 4:00 PM ET
+  const isWeekday = !["Sat", "Sun"].includes(part("weekday"));
+  const us = isWeekday && minutes >= 570 && minutes < 960;
 
   const label = us ? "US Open" : isWeekday ? "US Closed" : "Weekend";
 

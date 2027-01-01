@@ -15,7 +15,7 @@ const PURE_STOCK_ASSETS = STOCK_ASSETS.filter((a) => !ETF_SYMBOLS.has(a.symbol))
 const SECTOR_MAP: Record<string, string> = {
   AAPL: "Tech", MSFT: "Tech", GOOGL: "Tech", AMZN: "Tech", NVDA: "Tech", META: "Tech", TSLA: "Tech",
   AMD: "Semis", NFLX: "Tech", CRM: "Tech", INTC: "Semis", AVGO: "Semis", ORCL: "Tech", ADBE: "Tech",
-  QCOM: "Semis", MU: "Semis", UBER: "Tech", SHOP: "Tech", SQ: "Fintech", PLTR: "Tech", SNAP: "Tech", ROKU: "Tech",
+  QCOM: "Semis", MU: "Semis", UBER: "Tech", SHOP: "Tech", XYZ: "Fintech", PLTR: "Tech", SNAP: "Tech",
   JPM: "Finance", V: "Finance", MA: "Finance", BAC: "Finance", GS: "Finance", PYPL: "Fintech", COIN: "Fintech",
   JNJ: "Health", UNH: "Health", PFE: "Health", ABBV: "Health", LLY: "Health", MRNA: "Health",
   WMT: "Consumer", COST: "Consumer", NKE: "Consumer", SBUX: "Consumer", MCD: "Consumer", DIS: "Consumer", KO: "Consumer", PEP: "Consumer",

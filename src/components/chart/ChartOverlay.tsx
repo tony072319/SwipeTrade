@@ -1,7 +1,9 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { Asset, TimeFrame, Candle } from "@/types/chart";
 import { TIMEFRAME_LABELS } from "@/lib/data/assets";
+import { formatPrice } from "@/lib/utils";
 import PatternLabels from "@/components/game/PatternLabels";
 
 interface ChartOverlayProps {
@@ -9,15 +11,8 @@ interface ChartOverlayProps {
   timeframe: TimeFrame;
   onAssetClick?: () => void;
   candles?: Candle[];
-  /** Original candles (before body nudging) for accurate pattern detection */
-  rawCandles?: Candle[];
-}
-
-function formatPrice(p: number): string {
-  if (p >= 10000) return p.toLocaleString(undefined, { maximumFractionDigits: 0 });
-  if (p >= 100) return p.toFixed(2);
-  if (p >= 1) return p.toFixed(2);
-  return p.toFixed(4);
+  /** Extra controls, shown below the price row */
+  children?: ReactNode;
 }
 
 export default function ChartOverlay({
@@ -25,14 +20,13 @@ export default function ChartOverlay({
   timeframe,
   onAssetClick,
   candles,
-  rawCandles,
+  children,
 }: ChartOverlayProps) {
   const lastCandle = candles?.[candles.length - 1];
   const firstCandle = candles?.[0];
 
   return (
-    <>
-      <div className="pointer-events-none absolute left-3 top-3 z-10">
+    <div className="pointer-events-none absolute left-3 top-3 z-10">
         <div className="flex items-center gap-1.5">
           <button
             onClick={onAssetClick}
@@ -73,36 +67,14 @@ export default function ChartOverlay({
           </div>
         )}
 
-        {/* Patterns — use raw (un-nudged) candles for accurate detection */}
-        {(rawCandles || candles) && (rawCandles || candles)!.length > 10 && (
-          <div className="mt-4">
-            <PatternLabels candles={rawCandles || candles!} />
+        {children && <div className="pointer-events-auto mt-1.5">{children}</div>}
+
+        {/* Patterns */}
+        {candles && candles.length > 10 && (
+          <div className="mt-1.5">
+            <PatternLabels candles={candles} />
           </div>
         )}
-      </div>
-
-      {/* Right side price info */}
-      {candles && candles.length > 5 && (() => {
-        const high = Math.max(...candles.map((c) => c.high));
-        const low = Math.min(...candles.map((c) => c.low));
-        const current = candles[candles.length - 1].close;
-
-        return (
-          <div className="pointer-events-none absolute right-3 top-3 z-10 flex flex-col items-end gap-0.5">
-            <span className="rounded-md bg-profit/10 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-profit border border-profit/10">
-              H {formatPrice(high)}
-            </span>
-            <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold tabular-nums border ${
-              current >= candles[0].open ? "bg-profit/10 text-profit border-profit/10" : "bg-loss/10 text-loss border-loss/10"
-            }`}>
-              C {formatPrice(current)}
-            </span>
-            <span className="rounded-md bg-loss/10 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-loss border border-loss/10">
-              L {formatPrice(low)}
-            </span>
-          </div>
-        );
-      })()}
-    </>
+    </div>
   );
 }

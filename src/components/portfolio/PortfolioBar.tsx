@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import MarketStatus from "@/components/layout/MarketStatus";
@@ -31,7 +31,9 @@ export default function PortfolioBar({
   flash,
   onBalanceTap,
 }: PortfolioBarProps) {
-  const greeting = useMemo(() => getGreeting(), []);
+  // Set after mount: the page is prerendered, where the local hour is unknown
+  const [greeting, setGreeting] = useState("");
+  useEffect(() => setGreeting(getGreeting()), []);
 
   return (
     <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface-secondary/50 px-4 py-3">
@@ -39,7 +41,7 @@ export default function PortfolioBar({
         <h1 className="text-lg font-black tracking-tight bg-gradient-to-r from-accent to-purple-400 bg-clip-text text-transparent leading-tight">
           SwipeTrade
         </h1>
-        <span className="text-[9px] text-text-muted">{greeting}</span>
+        <span className="text-[9px] text-text-muted">{greeting || "\u00a0"}</span>
         <MarketStatus />
       </div>
       <div className="flex items-center gap-4">

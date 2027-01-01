@@ -1,67 +1,58 @@
 import { NextResponse } from "next/server";
-import { pickRandomChart, pickChartForAssetAndTimeframe } from "@/lib/data/chart-picker";
-import { ALL_ASSETS, TIMEFRAMES_BY_TYPE } from "@/lib/data/assets";
+import { pickChart, pickDailyChart, pickRandomChart } from "@/lib/data/chart-picker";
+import { findAsset } from "@/lib/data/assets";
+import { getDailyDate } from "@/lib/game/daily";
+import { DAILY_CHALLENGE_COUNT } from "@/lib/game/constants";
 import type { TimeFrame } from "@/types/chart";
 
 export const dynamic = "force-dynamic";
 
-const MAX_RETRIES = 3;
 const VALID_TIMEFRAMES: TimeFrame[] = ["1m", "5m", "15m", "1h", "4h", "1D"];
 
-function pickRandom<T>(arr: T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
+function readCount(value: string | null, min: number, max: number): number | undefined {
+  const n = parseInt(value ?? "", 10);
+  return Number.isNaN(n) ? undefined : Math.min(Math.max(n, min), max);
+}
+
+function badRequest(error: string) {
+  return NextResponse.json({ error }, { status: 400 });
 }
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const assetSymbol = searchParams.get("asset");
-  const timeframe = searchParams.get("timeframe") as TimeFrame | null;
-  const visibleParam = searchParams.get("visible");
-  const hiddenParam = searchParams.get("hidden");
 
-  const visible = visibleParam ? Math.min(Math.max(parseInt(visibleParam, 10), 20), 80) : undefined;
-  const hidden = hiddenParam ? Math.min(Math.max(parseInt(hiddenParam, 10), 10), 40) : undefined;
-
-  if (timeframe && !VALID_TIMEFRAMES.includes(timeframe)) {
-    return NextResponse.json({ error: "Invalid timeframe" }, { status: 400 });
-  }
-
-  let lastError: Error | null = null;
-
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    try {
-      const asset = assetSymbol
-        ? ALL_ASSETS.find((a) => a.symbol === assetSymbol)
-        : undefined;
-
-      if (assetSymbol && !asset) {
-        return NextResponse.json({ error: "Unknown asset" }, { status: 400 });
+  try {
+    const daily = searchParams.get("daily");
+    if (daily) {
+      // Yesterday stays playable for anyone who started before midnight
+      const yesterday = getDailyDate(new Date(Date.now() - 24 * 60 * 60 * 1000));
+      if (daily !== getDailyDate() && daily !== yesterday) return badRequest("Invalid daily date");
+      const round = Number(searchParams.get("round"));
+      if (!Number.isInteger(round) || round < 0 || round >= DAILY_CHALLENGE_COUNT) {
+        return badRequest("Invalid round");
       }
-
-      if (asset && timeframe) {
-        const chart = await pickChartForAssetAndTimeframe(asset, timeframe, visible, hidden);
-        return NextResponse.json(chart);
-      } else if (asset) {
-        const tfs = TIMEFRAMES_BY_TYPE[asset.type];
-        const chart = await pickChartForAssetAndTimeframe(asset, pickRandom(tfs), visible, hidden);
-        return NextResponse.json(chart);
-      } else if (timeframe) {
-        // pickRandomChart now handles multi-asset fallback internally
-        const chart = await pickRandomChart(undefined, timeframe, visible, hidden);
-        return NextResponse.json(chart);
-      }
-
-      // Fully random — pickRandomChart tries up to 5 different assets
-      const chart = await pickRandomChart(undefined, undefined, visible, hidden);
-      return NextResponse.json(chart);
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-      console.warn(`Chart fetch attempt ${attempt + 1} failed: ${lastError.message}`);
+      return NextResponse.json(await pickDailyChart(daily, round));
     }
-  }
 
-  return NextResponse.json(
-    { error: lastError?.message ?? "Failed to fetch chart data" },
-    { status: 500 },
-  );
+    const timeframe = searchParams.get("timeframe") as TimeFrame | null;
+    if (timeframe && !VALID_TIMEFRAMES.includes(timeframe)) return badRequest("Invalid timeframe");
+
+    const options = {
+      visible: readCount(searchParams.get("visible"), 20, 80),
+      hidden: readCount(searchParams.get("hidden"), 10, 40),
+    };
+
+    const symbol = searchParams.get("asset");
+    if (!symbol) return NextResponse.json(await pickRandomChart(timeframe, options));
+
+    const asset = findAsset(symbol);
+    if (!asset) return badRequest("Unknown asset");
+    return NextResponse.json(await pickChart(asset, timeframe, options));
+  } catch (error) {
+    console.error("Chart request failed:", error);
+    return NextResponse.json(
+      { error: "Could not load market data. Please try again." },
+      { status: 502 },
+    );
+  }
 }

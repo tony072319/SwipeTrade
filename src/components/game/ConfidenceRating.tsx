@@ -33,7 +33,7 @@ export function ConfidenceRating({ onRate, value }: ConfidenceRatingProps) {
 
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-[9px] uppercase tracking-wider text-text-muted">Conf</span>
+      <span className="hidden text-[9px] uppercase tracking-wider text-text-muted min-[380px]:inline">Conf</span>
       <div className="flex gap-0.5">
         {levels.map((l) => (
           <button

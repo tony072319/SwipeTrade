@@ -13,10 +13,9 @@ export function calculateTrade(params: CalculateTradeParams): TradeResult {
 
   const priceChange = (exitPrice - entryPrice) / entryPrice;
   const directionMultiplier = direction === "long" ? 1 : -1;
-  const pnlPercent = priceChange * directionMultiplier * leverage;
-
   // Cap loss at bet amount (no negative balance from single trade)
-  const pnl = Math.max(betAmount * pnlPercent, -betAmount);
+  const pnlPercent = Math.max(priceChange * directionMultiplier * leverage, -1);
+  const pnl = betAmount * pnlPercent;
 
   return {
     direction,

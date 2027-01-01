@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useDailyStore, DAILY_CHALLENGE_COUNT } from "@/stores/daily-store";
 import { useHydration } from "@/hooks/useHydration";
 import { useGameStore } from "@/stores/game-store";
 import { useChart } from "@/hooks/useChart";
 import { calculateTrade } from "@/lib/game/engine";
+import { getDailyDate } from "@/lib/game/daily";
+import ChartError from "@/components/chart/ChartError";
 import { formatCurrency, cn } from "@/lib/utils";
 import ChartReveal from "@/components/chart/ChartReveal";
 import ChartOverlay from "@/components/chart/ChartOverlay";
@@ -14,44 +16,8 @@ import TradeResult from "@/components/game/TradeResult";
 import type { Direction } from "@/types/trade";
 import CountdownTimer from "@/components/daily/CountdownTimer";
 
-// Deterministic seed-based asset selection for daily challenge
-const DAILY_ASSETS = [
-  { symbol: "BTC", type: "crypto" as const },
-  { symbol: "ETH", type: "crypto" as const },
-  { symbol: "AAPL", type: "stock" as const },
-  { symbol: "TSLA", type: "stock" as const },
-  { symbol: "SOL", type: "crypto" as const },
-  { symbol: "GOOGL", type: "stock" as const },
-  { symbol: "NVDA", type: "stock" as const },
-  { symbol: "BNB", type: "crypto" as const },
-  { symbol: "MSFT", type: "stock" as const },
-  { symbol: "XRP", type: "crypto" as const },
-  { symbol: "SPY", type: "stock" as const },
-  { symbol: "AMZN", type: "stock" as const },
-  { symbol: "META", type: "stock" as const },
-  { symbol: "AMD", type: "stock" as const },
-  { symbol: "AVAX", type: "crypto" as const },
-];
-
-const DAILY_TIMEFRAMES = ["1h", "4h", "1D"] as const;
-
-function getTodayString() {
-  return new Date().toISOString().split("T")[0];
-}
-
-// Simple hash to get deterministic index from date + round
-function dateHash(date: string, round: number): number {
-  let hash = 0;
-  const str = `${date}-${round}`;
-  for (let i = 0; i < str.length; i++) {
-    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash);
-}
-
 export default function DailyPage() {
   const hydrated = useHydration();
-  const today = getTodayString();
   const {
     currentDate,
     currentIndex,
@@ -65,7 +31,10 @@ export default function DailyPage() {
     completeDaily,
   } = useDailyStore();
 
-  const { chart: chartData, loading, fetchChart } = useChart();
+  // Someone still playing at midnight finishes the challenge they started
+  const [today] = useState(() => getDailyDate());
+
+  const { chart: chartData, loading, error, fetchChart } = useChart();
   const {
     phase,
     chart,
@@ -80,48 +49,31 @@ export default function DailyPage() {
   } = useGameStore();
 
   const [started, setStarted] = useState(false);
+  // The round on screen. currentIndex moves on as soon as a trade is recorded,
+  // but the result has to stay up until the player taps Next.
+  const [round, setRound] = useState(0);
   const [balance] = useState(10000); // Fixed balance for daily
 
   const isCompletedToday = hydrated && currentDate === today && completed;
   const isInProgress = hydrated && currentDate === today && !completed && currentIndex > 0;
 
-  // Get the asset/timeframe for current round with progressive difficulty
-  const roundConfig = useMemo(() => {
-    if (!hydrated) return null;
-    const idx = currentIndex;
-    const hash = dateHash(today, idx);
-    const asset = DAILY_ASSETS[hash % DAILY_ASSETS.length];
-    const tf = DAILY_TIMEFRAMES[hash % DAILY_TIMEFRAMES.length];
-
-    // Progressive difficulty: fewer visible candles, more hidden as rounds advance
-    const visible = Math.max(30, 50 - idx * 3); // 50 → 35 over 5 rounds
-    const hidden = Math.min(30, 15 + idx * 2);   // 15 → 25 over 5 rounds
-
-    return { asset: asset.symbol, timeframe: tf, visible, hidden };
-  }, [hydrated, currentIndex, today]);
-
   const loadRound = useCallback(() => {
-    if (!roundConfig) return;
-    fetchChart({
-      asset: roundConfig.asset,
-      timeframe: roundConfig.timeframe,
-      visible: roundConfig.visible,
-      hidden: roundConfig.hidden,
-    });
-  }, [fetchChart, roundConfig]);
+    fetchChart({ daily: today, round });
+  }, [fetchChart, today, round]);
 
   // Start or resume daily
   const handleStart = useCallback(() => {
     startDaily(today);
+    setRound(0);
     setStarted(true);
   }, [startDaily, today]);
 
   // Load chart when started
   useEffect(() => {
-    if (started && roundConfig) {
+    if (started) {
       loadRound();
     }
-  }, [started, roundConfig, loadRound]);
+  }, [started, loadRound]);
 
   useEffect(() => {
     if (chartData && !loading) setChart(chartData);
@@ -163,15 +115,13 @@ export default function DailyPage() {
   }, [chart, direction, setResult, recordDailyTrade]);
 
   const handleNext = useCallback(() => {
-    const nextIdx = currentIndex;
-    if (nextIdx >= DAILY_CHALLENGE_COUNT) {
+    if (currentIndex >= DAILY_CHALLENGE_COUNT) {
       completeDaily();
       setStarted(false);
       reset();
       return;
     }
-    reset();
-    // Will trigger loadRound via effect
+    setRound(currentIndex); // loads the next chart
   }, [currentIndex, completeDaily, reset]);
 
   // Keyboard shortcuts
@@ -201,10 +151,14 @@ export default function DailyPage() {
 
   // Auto-resume if in progress
   useEffect(() => {
-    if (isInProgress && !started) {
+    if (!isInProgress || started) return;
+    if (currentIndex >= DAILY_CHALLENGE_COUNT) {
+      completeDaily(); // left on the last result without tapping Next
+    } else {
+      setRound(currentIndex);
       setStarted(true);
     }
-  }, [isInProgress, started]);
+  }, [isInProgress, started, currentIndex, completeDaily]);
 
   if (!hydrated) {
     return (
@@ -286,7 +240,7 @@ export default function DailyPage() {
 
         <div className="mx-4 mt-6 flex flex-col items-center gap-2">
           <CountdownTimer />
-          <p className="text-[10px] text-text-muted">New challenge drops at midnight</p>
+          <p className="text-[10px] text-text-muted">New challenge drops at midnight UTC</p>
         </div>
       </main>
     );
@@ -363,8 +317,8 @@ export default function DailyPage() {
           <div className="flex flex-col items-end">
             <span className="text-[9px] uppercase tracking-wider text-text-muted">Round</span>
             <span className="text-xs font-bold tabular-nums">
-              {Math.min(currentIndex + 1, DAILY_CHALLENGE_COUNT)}/{DAILY_CHALLENGE_COUNT}
-              {currentIndex >= 3 && <span className="ml-1 text-[8px] text-loss">HARD</span>}
+              {round + 1}/{DAILY_CHALLENGE_COUNT}
+              {round >= 3 && <span className="ml-1 text-[8px] text-loss">HARD</span>}
             </span>
           </div>
           <div className="flex flex-col items-end">
@@ -395,7 +349,9 @@ export default function DailyPage() {
 
       {/* Chart area */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {phase === "loading" && (
+        {error && <ChartError message={error} onRetry={loadRound} />}
+
+        {phase === "loading" && !error && (
           <div className="flex h-full items-center justify-center">
             <div className="flex flex-col items-center gap-3">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-accent" />
