@@ -88,7 +88,7 @@ const LESSONS: Lesson[] = [
       "EMA 9 (short-term) reacts quickly to price changes. Good for spotting momentum shifts.",
       "EMA 21 (medium-term) is slower but more reliable for trend identification.",
       "When price is above the EMA, the trend is generally bullish. Below = bearish.",
-      "EMA crossovers: when the fast EMA (9) crosses above the slow EMA (21), it's a bullish signal (Golden Cross). The reverse is a Death Cross.",
+      "EMA crossovers: when the fast EMA (9) crosses above the slow EMA (21), it's a bullish signal. The reverse is bearish. The same cross of SMA 50 and SMA 200 is called a Golden Cross or a Death Cross.",
     ],
     tip: "Enable both EMA 9 and EMA 21 in SwipeTrade. When they cross, pay attention!",
   },
@@ -124,7 +124,7 @@ const LESSONS: Lesson[] = [
     category: "psychology",
     content: [
       "Never risk more than you can afford to lose on a single trade.",
-      "In SwipeTrade, each trade risks 10% of your portfolio. In real trading, 1-2% is standard.",
+      "In SwipeTrade, each trade bets 10% of your balance unless you change it. In real trading, risking 1-2% is standard.",
       "Higher leverage amplifies both gains AND losses. Start with 1x until you're consistent.",
       "Winning 6 out of 10 trades with a 2:1 reward-to-risk ratio makes you profitable.",
       "Focus on the process, not the outcome. A good trade can lose, and a bad trade can win.",
@@ -520,7 +520,7 @@ export default function LearnPage() {
     : LESSONS.filter((l) => l.category === category);
 
   return (
-    <main className="min-h-dvh pb-20">
+    <main className="min-h-dvh pb-safe-20">
       <div className="border-b border-border px-4 py-4">
         <h1 className="text-xl font-bold">Learn to Trade</h1>
         <p className="mt-0.5 text-xs text-text-muted">

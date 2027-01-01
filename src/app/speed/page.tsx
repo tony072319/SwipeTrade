@@ -2,12 +2,16 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useChart } from "@/hooks/useChart";
-import { useGameStore } from "@/stores/game-store";
+import { useGame } from "@/stores/game-store";
 import { useHydration } from "@/hooks/useHydration";
+import { useGameKeys } from "@/hooks/useGameKeys";
 import { calculateTrade } from "@/lib/game/engine";
-import { formatCurrency, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { signedCurrency, speedShareText } from "@/lib/share";
 import ChartError from "@/components/chart/ChartError";
 import ChartReveal from "@/components/chart/ChartReveal";
+import DirectionButtons from "@/components/game/DirectionButtons";
+import ShareButton from "@/components/game/ShareButton";
 import SwipeHandler from "@/components/game/SwipeHandler";
 import type { Direction } from "@/types/trade";
 import { useSpeedHighScore } from "@/hooks/useSpeedHighScore";
@@ -37,7 +41,7 @@ export default function SpeedPage() {
     setRevealing,
     setResult,
     reset,
-  } = useGameStore();
+  } = useGame();
 
   const [gameState, setGameState] = useState<"idle" | "playing" | "finished">("idle");
   const [timeLeft, setTimeLeft] = useState(SPEED_ROUND_TIME);
@@ -49,6 +53,8 @@ export default function SpeedPage() {
   const [isNewRecord, setIsNewRecord] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { highScore, recordGame, isNewRecord: checkNewRecord } = useSpeedHighScore();
+  // Wins in a row pay more: 1x, 1.5x, 2x, 2.5x...
+  const winMultiplier = 1 + combo * 0.5;
 
   // Timer
   useEffect(() => {
@@ -126,11 +132,9 @@ export default function SpeedPage() {
     const exitPrice = chart.hiddenCandles[chart.hiddenCandles.length - 1].close;
     const tradeResult = calculateTrade({ direction, leverage: 1, entryPrice, exitPrice, betAmount: BET_AMOUNT });
 
-    // Combo multiplier: 1x, 1.5x, 2x, 2.5x... for consecutive wins
     const isWin = tradeResult.pnl > 0;
     const currentCombo = isWin ? combo + 1 : 0;
-    const multiplier = isWin && combo >= 1 ? 1 + combo * 0.5 : 1;
-    const adjustedPnl = Math.round(tradeResult.pnl * multiplier * 100) / 100;
+    const adjustedPnl = Math.round(tradeResult.pnl * (isWin ? winMultiplier : 1) * 100) / 100;
 
     setResult({ ...tradeResult, pnl: adjustedPnl });
     setCombo(currentCombo);
@@ -139,43 +143,26 @@ export default function SpeedPage() {
     setTotalPnl((p) => Math.round((p + adjustedPnl) * 100) / 100);
     setTrades((t) => [...t, { direction, pnl: adjustedPnl, asset: chart.asset.symbol, combo: currentCombo }]);
     setRoundCount((c) => c + 1);
+  }, [chart, direction, gameState, combo, winMultiplier, bestCombo, setResult]);
 
-    // Auto-advance after brief pause
-    setTimeout(() => {
-      if (gameState === "playing") {
-        reset();
-        fetchChart();
-      }
-    }, 800);
-  }, [chart, direction, gameState, combo, bestCombo, setResult, reset, fetchChart]);
-
-  // Keyboard support
+  // Auto-advance after brief pause
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
-      if (gameState === "playing" && phase === "viewing") {
-        if (e.key === "ArrowLeft" || e.key.toLowerCase() === "s") {
-          e.preventDefault();
-          handleSwipe("short");
-        } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "l") {
-          e.preventDefault();
-          handleSwipe("long");
-        }
-      }
-      if (gameState === "idle" || gameState === "finished") {
-        if (e.key === " " || e.key === "Enter") {
-          e.preventDefault();
-          handleStart();
-        }
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [gameState, phase, handleSwipe, handleStart]);
+    if (phase !== "result" || gameState !== "playing") return;
+    const timer = setTimeout(() => {
+      reset();
+      fetchChart();
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [phase, gameState, reset, fetchChart]);
+
+  useGameKeys({
+    onPick: gameState === "playing" && phase === "viewing" ? handleSwipe : undefined,
+    onNext: gameState === "playing" ? undefined : handleStart,
+  });
 
   if (!hydrated) {
     return (
-      <main className="flex min-h-dvh items-center justify-center pb-16">
+      <main className="flex min-h-dvh items-center justify-center pb-safe-16">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-accent" />
       </main>
     );
@@ -184,7 +171,7 @@ export default function SpeedPage() {
   // Idle / start screen
   if (gameState === "idle") {
     return (
-      <main className="min-h-dvh pb-20 flex flex-col items-center justify-center px-6">
+      <main className="min-h-dvh pb-safe-20 flex flex-col items-center justify-center px-6">
         <div className="text-center">
           <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-accent/10">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-accent">
@@ -210,7 +197,7 @@ export default function SpeedPage() {
                   "text-sm font-black tabular-nums",
                   highScore.bestPnl >= 0 ? "text-profit" : "text-loss",
                 )}>
-                  {highScore.bestPnl >= 0 ? "+" : ""}{formatCurrency(highScore.bestPnl)}
+                  {signedCurrency(highScore.bestPnl)}
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-surface-secondary p-2.5 text-center">
@@ -246,7 +233,7 @@ export default function SpeedPage() {
     const winRate = trades.length > 0 ? wins / trades.length : 0;
 
     return (
-      <main className="min-h-dvh pb-20">
+      <main className="min-h-dvh pb-safe-20">
         <div className="border-b border-border px-4 py-4">
           <h1 className="text-xl font-bold">Speed Round Results</h1>
         </div>
@@ -260,7 +247,7 @@ export default function SpeedPage() {
             "mt-2 text-4xl font-black tabular-nums",
             totalPnl >= 0 ? "text-profit" : "text-loss",
           )}>
-            {totalPnl >= 0 ? "+" : ""}{formatCurrency(totalPnl)}
+            {signedCurrency(totalPnl)}
           </p>
         </div>
 
@@ -278,7 +265,7 @@ export default function SpeedPage() {
           <div className="rounded-xl border border-border bg-surface-secondary p-3 text-center">
             <p className="text-[9px] uppercase text-text-muted">Per Trade</p>
             <p className={cn("text-lg font-bold tabular-nums", totalPnl >= 0 ? "text-profit" : "text-loss")}>
-              {trades.length > 0 ? `${totalPnl / trades.length >= 0 ? "+" : ""}${formatCurrency(totalPnl / trades.length)}` : "$0"}
+              {trades.length > 0 ? signedCurrency(totalPnl / trades.length) : "$0"}
             </p>
           </div>
           <div className="rounded-xl border border-border bg-surface-secondary p-3 text-center">
@@ -311,7 +298,7 @@ export default function SpeedPage() {
                     "text-xs font-semibold tabular-nums",
                     t.pnl >= 0 ? "text-profit" : "text-loss",
                   )}>
-                    {t.pnl >= 0 ? "+" : ""}{formatCurrency(t.pnl)}
+                    {signedCurrency(t.pnl)}
                   </span>
                 </div>
               </div>
@@ -327,19 +314,12 @@ export default function SpeedPage() {
             Play Again
           </button>
           <div className="flex gap-2">
-            <button
-              onClick={() => {
-                const text = `SwipeTrade Speed Round: ${trades.length} trades in 60s | ${totalPnl >= 0 ? "+" : ""}${formatCurrency(totalPnl)} | ${(winRate * 100).toFixed(0)}% win rate | Best combo: ${bestCombo}x`;
-                if (navigator.share) {
-                  navigator.share({ text }).catch(() => {});
-                } else {
-                  navigator.clipboard.writeText(text).catch(() => {});
-                }
-              }}
+            <ShareButton
+              getText={() => speedShareText(totalPnl, trades.length, winRate, bestCombo, `${window.location.origin}/speed`)}
               className="flex-1 rounded-xl border border-border py-3.5 text-center text-sm font-medium text-text-secondary transition-all hover:bg-surface-secondary"
             >
               Share Results
-            </button>
+            </ShareButton>
             <Link
               href="/play"
               className="flex-1 rounded-xl border border-border py-3.5 text-center text-sm font-medium text-text-secondary transition-all hover:bg-surface-secondary"
@@ -354,7 +334,7 @@ export default function SpeedPage() {
 
   // Playing
   return (
-    <main className="flex h-dvh flex-col pb-14">
+    <main className="flex h-dvh flex-col pb-safe-14">
       {/* Timer header */}
       <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface-secondary/50 px-4 py-2">
         <div className="flex items-center gap-3">
@@ -365,19 +345,17 @@ export default function SpeedPage() {
             {timeLeft}
           </div>
           <div>
-            <p className="text-[9px] uppercase tracking-wider text-text-muted">Speed Round</p>
+            <h1 className="text-[9px] uppercase tracking-wider text-text-muted">Speed Round</h1>
             <p className="text-xs font-bold tabular-nums">
               Round {roundCount + 1}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          {combo >= 2 && (
+        <div className="flex items-center gap-4">
+          {combo >= 1 && (
             <div className="text-right">
-              <p className="text-[9px] uppercase tracking-wider text-text-muted">Combo</p>
-              <p className="text-sm font-black text-accent animate-pulse tabular-nums">
-                {combo}x {(1 + (combo - 1) * 0.5).toFixed(1)}x
-              </p>
+              <p className="text-[9px] uppercase tracking-wider text-text-muted">Next win</p>
+              <p className="text-sm font-black text-accent animate-pulse tabular-nums">{winMultiplier}x</p>
             </div>
           )}
           <div className="text-right">
@@ -386,7 +364,7 @@ export default function SpeedPage() {
               "text-sm font-bold tabular-nums",
               totalPnl >= 0 ? "text-profit" : "text-loss",
             )}>
-              {totalPnl >= 0 ? "+" : ""}{formatCurrency(totalPnl)}
+              {signedCurrency(totalPnl)}
             </p>
           </div>
         </div>
@@ -421,11 +399,7 @@ export default function SpeedPage() {
                 hiddenCandles={chart.hiddenCandles}
                 revealing={phase === "revealing"}
                 onRevealComplete={handleRevealComplete}
-                entryPrice={
-                  direction
-                    ? chart.visibleCandles[chart.visibleCandles.length - 1].close
-                    : undefined
-                }
+                direction={direction}
                 revealSpeed={4}
               />
             </div>
@@ -436,14 +410,14 @@ export default function SpeedPage() {
         {phase === "result" && result && (
           <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
             <div className={cn(
-              "rounded-2xl px-8 py-4 animate-scale-in text-center",
-              result.isWin ? "bg-profit/20 border border-profit/30" : "bg-loss/20 border border-loss/30",
+              "animate-scale-in rounded-2xl border bg-surface/90 px-8 py-4 text-center",
+              result.isWin ? "border-profit/40" : "border-loss/40",
             )}>
               <p className={cn(
                 "text-3xl font-black tabular-nums",
                 result.isWin ? "text-profit" : "text-loss",
               )}>
-                {result.pnl >= 0 ? "+" : ""}{formatCurrency(result.pnl)}
+                {signedCurrency(result.pnl)}
               </p>
               {combo >= 2 && result.isWin && (
                 <p className="text-sm font-black text-accent mt-1 animate-bounce-in">
@@ -455,23 +429,10 @@ export default function SpeedPage() {
         )}
       </div>
 
-      {/* Bottom controls */}
-      <div className="shrink-0 border-t border-border bg-surface-secondary/30 px-4 py-3">
+      {/* Bottom controls. The minimum height keeps the chart still from loading to reveal */}
+      <div className="flex min-h-20 shrink-0 flex-col justify-center border-t border-border bg-surface-secondary/30 px-4 py-3">
         {phase === "viewing" && (
-          <div className="flex gap-2">
-            <button
-              onClick={() => handleSwipe("short")}
-              className="flex-1 rounded-xl border border-loss/20 bg-loss/10 py-3 text-sm font-black text-loss transition-all hover:bg-loss/20 active:scale-[0.98]"
-            >
-              ← SHORT
-            </button>
-            <button
-              onClick={() => handleSwipe("long")}
-              className="flex-1 rounded-xl border border-profit/20 bg-profit/10 py-3 text-sm font-black text-profit transition-all hover:bg-profit/20 active:scale-[0.98]"
-            >
-              LONG →
-            </button>
-          </div>
+          <DirectionButtons onPick={handleSwipe} />
         )}
 
         {(phase === "swiped" || phase === "revealing" || phase === "result") && (

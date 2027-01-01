@@ -2,6 +2,7 @@
 
 import { useRef, useEffect } from "react";
 import type { Trade } from "@/types/trade";
+import { useCanvasColors } from "@/hooks/useCanvasColors";
 
 interface WinRateChartProps {
   trades: Trade[];
@@ -9,6 +10,7 @@ interface WinRateChartProps {
 
 export default function WinRateChart({ trades }: WinRateChartProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const colors = useCanvasColors();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -46,7 +48,7 @@ export default function WinRateChart({ trades }: WinRateChartProps) {
     ctx.clearRect(0, 0, w, h);
 
     // Grid lines
-    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    ctx.strokeStyle = `${colors.muted}26`;
     ctx.lineWidth = 1;
     const gridLines = [0, 0.25, 0.5, 0.75, 1];
     for (const v of gridLines) {
@@ -58,7 +60,7 @@ export default function WinRateChart({ trades }: WinRateChartProps) {
     }
 
     // Y-axis labels
-    ctx.fillStyle = "rgba(255,255,255,0.3)";
+    ctx.fillStyle = colors.muted;
     ctx.font = "9px system-ui";
     ctx.textAlign = "right";
     for (const v of [0, 50, 100]) {
@@ -68,7 +70,7 @@ export default function WinRateChart({ trades }: WinRateChartProps) {
 
     // 50% reference line (emphasized)
     const y50 = padding.top + chartH * 0.5;
-    ctx.strokeStyle = "rgba(255,255,255,0.15)";
+    ctx.strokeStyle = `${colors.muted}80`;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.moveTo(padding.left, y50);
@@ -82,12 +84,13 @@ export default function WinRateChart({ trades }: WinRateChartProps) {
     // Gradient fill
     const gradient = ctx.createLinearGradient(0, padding.top, 0, padding.top + chartH);
     const lastRate = points[points.length - 1];
+    const color = lastRate >= 0.5 ? colors.profit : colors.loss;
     if (lastRate >= 0.5) {
-      gradient.addColorStop(0, "rgba(0, 220, 130, 0.2)");
-      gradient.addColorStop(1, "rgba(0, 220, 130, 0.0)");
+      gradient.addColorStop(0, `${color}33`);
+      gradient.addColorStop(1, `${color}00`);
     } else {
-      gradient.addColorStop(0, "rgba(255, 71, 87, 0.0)");
-      gradient.addColorStop(1, "rgba(255, 71, 87, 0.2)");
+      gradient.addColorStop(0, `${color}00`);
+      gradient.addColorStop(1, `${color}33`);
     }
 
     // Fill area
@@ -112,7 +115,7 @@ export default function WinRateChart({ trades }: WinRateChartProps) {
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = lastRate >= 0.5 ? "#00dc82" : "#ff4757";
+    ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -121,15 +124,15 @@ export default function WinRateChart({ trades }: WinRateChartProps) {
     const lastY = padding.top + chartH * (1 - lastRate);
     ctx.beginPath();
     ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
-    ctx.fillStyle = lastRate >= 0.5 ? "#00dc82" : "#ff4757";
+    ctx.fillStyle = color;
     ctx.fill();
 
     // Current value label
-    ctx.fillStyle = lastRate >= 0.5 ? "#00dc82" : "#ff4757";
+    ctx.fillStyle = color;
     ctx.font = "bold 10px system-ui";
     ctx.textAlign = "right";
     ctx.fillText(`${(lastRate * 100).toFixed(0)}%`, lastX - 8, lastY - 8);
-  }, [trades]);
+  }, [trades, colors]);
 
   if (trades.length < 5) return null;
 

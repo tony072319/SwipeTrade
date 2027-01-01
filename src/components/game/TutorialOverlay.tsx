@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useEscape } from "@/hooks/useEscape";
 import { cn } from "@/lib/utils";
 
 const TUTORIAL_STEPS = [
@@ -38,7 +39,7 @@ const TUTORIAL_STEPS = [
   },
   {
     title: "Watch the Reveal",
-    description: "After you swipe, hidden candles animate in. Watch the price move and see if your prediction was right!",
+    description: "After you swipe, hidden candles animate in. Then see how far the trade went each way and which patterns worked.",
     icon: (
       <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent">
         <circle cx="12" cy="12" r="10" />
@@ -48,7 +49,7 @@ const TUTORIAL_STEPS = [
   },
   {
     title: "Build Your Portfolio",
-    description: "Start with $10,000. Each trade bets 10% of your balance. Use leverage for bigger risk/reward. Try the Daily Challenge!",
+    description: "Start with $10,000. Each trade bets 10% of your balance. Tap Change above the buttons to set bet size and leverage. Then try the Daily Challenge!",
     icon: (
       <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-profit">
         <line x1="12" y1="1" x2="12" y2="23" />
@@ -71,11 +72,16 @@ export default function TutorialOverlay({ onComplete }: TutorialOverlayProps) {
     return () => clearTimeout(t);
   }, []);
 
+  useEscape(onComplete);
+
   const isLast = step === TUTORIAL_STEPS.length - 1;
   const current = TUTORIAL_STEPS[step];
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Tutorial"
       className={cn(
         "fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md transition-opacity duration-300",
         visible ? "opacity-100" : "opacity-0",

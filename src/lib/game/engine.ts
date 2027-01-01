@@ -8,13 +8,19 @@ interface CalculateTradeParams {
   betAmount: number;
 }
 
+/** Return on the bet if the trade closed at this price. No trade loses more than its bet. */
+export function getReturn(
+  price: number,
+  { entryPrice, direction, leverage }: Pick<CalculateTradeParams, "entryPrice" | "direction" | "leverage">,
+): number {
+  const change = ((price - entryPrice) / entryPrice) * (direction === "long" ? 1 : -1);
+  return Math.max(change * leverage, -1);
+}
+
 export function calculateTrade(params: CalculateTradeParams): TradeResult {
   const { direction, leverage, entryPrice, exitPrice, betAmount } = params;
 
-  const priceChange = (exitPrice - entryPrice) / entryPrice;
-  const directionMultiplier = direction === "long" ? 1 : -1;
-  // Cap loss at bet amount (no negative balance from single trade)
-  const pnlPercent = Math.max(priceChange * directionMultiplier * leverage, -1);
+  const pnlPercent = getReturn(exitPrice, params);
   const pnl = betAmount * pnlPercent;
 
   return {
@@ -23,7 +29,7 @@ export function calculateTrade(params: CalculateTradeParams): TradeResult {
     entryPrice,
     exitPrice,
     betAmount,
-    pnl: Math.round(pnl * 100) / 100,
+    pnl: Math.round(pnl * 100) / 100 || 0, // "|| 0" turns -0 into 0
     pnlPercent,
     isWin: pnl > 0,
   };

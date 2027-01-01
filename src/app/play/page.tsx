@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect } from "react";
 import GameScreen from "@/components/game/GameScreen";
 import PortfolioBar from "@/components/portfolio/PortfolioBar";
 import TutorialOverlay from "@/components/game/TutorialOverlay";
@@ -12,31 +12,29 @@ import QuickStats from "@/components/portfolio/QuickStats";
 import SessionSummary from "@/components/game/SessionSummary";
 import PortfolioMilestone from "@/components/game/PortfolioMilestone";
 import MiniRecap from "@/components/game/MiniRecap";
-import PriceTicker from "@/components/layout/PriceTicker";
 import { usePortfolioStore } from "@/stores/portfolio-store";
 import { useAchievementsStore } from "@/stores/achievements-store";
 import { useHydration } from "@/hooks/useHydration";
 import { useAuth } from "@/hooks/useAuth";
-import { useGameStore } from "@/stores/game-store";
-import { useSettingsStore } from "@/stores/settings-store";
+import { useGame } from "@/stores/game-store";
 import { STARTING_BALANCE } from "@/lib/game/constants";
 import { checkAchievements } from "@/lib/achievements";
+import type { TradeResult } from "@/types/trade";
 
 export default function PlayPage() {
   const hydrated = useHydration();
   const { user } = useAuth();
   const portfolio = usePortfolioStore();
-  const { balance, totalPnl, totalTrades, winningTrades, currentStreak, trades, recordTrade } = portfolio;
-  const { unlocked, addUnlocked } = useAchievementsStore();
-  const { chart, direction, leverage } = useGameStore();
+  const { balance, totalPnl, totalTrades, currentStreak, recordTrade } = portfolio;
+  const { addUnlocked } = useAchievementsStore();
+  const game = useGame();
+  const { chart } = game;
   const [flash, setFlash] = useState<"profit" | "loss" | null>(null);
   const [showTutorial, setShowTutorial] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [confettiIntensity, setConfettiIntensity] = useState<"low" | "medium" | "high">("medium");
   const [quickStatsOpen, setQuickStatsOpen] = useState(false);
-  const prevStreakRef = useRef(currentStreak);
 
-  const winRate = totalTrades > 0 ? winningTrades / totalTrades : 0;
   const currentBalance = hydrated ? balance : STARTING_BALANCE;
 
   // Show tutorial on first visit
@@ -54,8 +52,8 @@ export default function PlayPage() {
   }, []);
 
   const handleTrade = useCallback(
-    (pnl: number, betAmount: number) => {
-      if (!chart || !direction) return;
+    ({ direction, leverage, entryPrice, exitPrice, pnl }: TradeResult, betAmount: number) => {
+      if (!chart) return;
 
       const tradeData = {
         asset: chart.asset.symbol,
@@ -63,8 +61,8 @@ export default function PlayPage() {
         timeframe: chart.timeframe,
         direction,
         leverage,
-        entryPrice: chart.visibleCandles[chart.visibleCandles.length - 1].close,
-        exitPrice: chart.hiddenCandles[chart.hiddenCandles.length - 1].close,
+        entryPrice,
+        exitPrice,
         betAmount,
         pnl,
         isDailyChallenge: false,
@@ -107,24 +105,20 @@ export default function PlayPage() {
         setShowConfetti(true);
         setTimeout(() => setShowConfetti(false), 3000);
       }
-
-      setTimeout(() => {
-        prevStreakRef.current = usePortfolioStore.getState().currentStreak;
-      }, 200);
     },
-    [chart, direction, leverage, recordTrade, user, addUnlocked],
+    [chart, recordTrade, user, addUnlocked],
   );
 
   return (
-    <main className="flex h-dvh flex-col pb-14">
+    <main className="flex h-dvh flex-col pb-safe-14">
       {/* Overlays — these are absolute/fixed positioned, don't affect layout */}
       {showTutorial && <TutorialOverlay onComplete={handleTutorialComplete} />}
       <AchievementToast />
       <Confetti active={showConfetti} intensity={confettiIntensity} />
-      <StreakMilestone streak={currentStreak} previousStreak={prevStreakRef.current} />
+      <StreakMilestone />
       <SessionSummary />
       <PortfolioMilestone />
-      <MiniRecap />
+      <MiniRecap phase={game.phase} />
       <KeyboardHelp />
       <QuickStats open={quickStatsOpen} onClose={() => setQuickStatsOpen(false)} />
 
@@ -132,18 +126,14 @@ export default function PlayPage() {
       <PortfolioBar
         balance={currentBalance}
         totalPnl={hydrated ? totalPnl : 0}
-        winRate={hydrated ? winRate : 0}
         streak={hydrated ? currentStreak : 0}
         flash={flash}
-        onBalanceTap={() => setQuickStatsOpen(true)}
+        onBalanceTap={() => setQuickStatsOpen((open) => totalTrades > 0 && !open)}
       />
-
-      {/* Ticker — thin scrolling prices */}
-      <PriceTicker />
 
       {/* Game — takes ALL remaining space */}
       <div className="min-h-0 flex-1">
-        <GameScreen balance={currentBalance} onTrade={handleTrade} />
+        <GameScreen game={game} balance={currentBalance} onTrade={handleTrade} />
       </div>
     </main>
   );

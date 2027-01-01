@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
+import { cn } from "@/lib/utils";
 
 const LOADING_TIPS = [
   "Tip: Long wicks show rejection zones",
   "Tip: Volume confirms price movements",
   "Tip: Trade with the trend, not against it",
-  "Tip: Three green soldiers signal strength",
+  "Tip: Three White Soldiers signal strength",
   "Tip: Use the Skip button to reveal instantly",
   "Tip: Press L for Long, S for Short",
   "Tip: Higher leverage = higher risk",
@@ -32,25 +33,22 @@ export default function ChartSkeleton() {
   );
 
   return (
-    <div className="relative flex h-full w-full items-end gap-1.5 p-8 pb-12 opacity-20">
-      {Array.from({ length: 30 }).map((_, i) => {
-        const height = 20 + Math.random() * 60;
-        const isGreen = Math.random() > 0.45;
-        return (
+    <div className="relative h-full w-full">
+      <div className="flex h-full items-end gap-1.5 p-8 pb-12 opacity-20">
+        {Array.from({ length: 30 }).map((_, i) => (
           <div
             key={i}
-            className="flex-1 rounded-sm animate-pulse"
+            className={cn("flex-1 animate-pulse rounded-sm", Math.random() > 0.45 ? "bg-profit" : "bg-loss")}
             style={{
-              height: `${height}%`,
-              backgroundColor: isGreen ? "#00dc82" : "#ff4757",
+              height: `${20 + Math.random() * 60}%`,
               animationDelay: `${i * 0.05}s`,
               opacity: 0.3 + Math.random() * 0.4,
             }}
           />
-        );
-      })}
-      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center opacity-100">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-text-muted border-t-accent mx-auto" />
+        ))}
+      </div>
+      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-4 text-center">
+        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-accent" />
         <p className="mt-3 text-xs text-text-muted">{tip}</p>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { Trade } from "@/types/trade";
+import { signedCurrency } from "@/lib/share";
 import { cn } from "@/lib/utils";
 
 interface TradeCalendarProps {
@@ -21,7 +22,7 @@ export default function TradeCalendar({ trades }: TradeCalendarProps) {
     // Build day map
     const dayMap = new Map<string, { count: number; pnl: number }>();
     for (const trade of trades) {
-      const d = new Date(trade.id); // trade.id is timestamp-based
+      const d = new Date(trade.createdAt);
       const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
       const existing = dayMap.get(key) || { count: 0, pnl: 0 };
       existing.count += 1;
@@ -93,7 +94,7 @@ export default function TradeCalendar({ trades }: TradeCalendarProps) {
                       intensity === 3 && (isProfit ? "bg-profit/60" : "bg-loss/60"),
                       intensity >= 4 && (isProfit ? "bg-profit/80" : "bg-loss/80"),
                     )}
-                    title={`${day.date.toLocaleDateString()}: ${day.count} trades, $${day.pnl.toFixed(0)} P&L`}
+                    title={`${day.date.toLocaleDateString()}: ${day.count} trades, ${signedCurrency(day.pnl)} P&L`}
                   />
                 );
               })}

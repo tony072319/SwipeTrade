@@ -16,7 +16,7 @@
   --color-border-light: #334155;
   --color-text-primary: #f1f5f9;
   --color-text-secondary: #94a3b8;
-  --color-text-muted: #475569;
+  --color-text-muted: #7b8aa1;
   --color-glass: #131825cc;
   --color-glass-border: #ffffff10;
 }
@@ -27,6 +27,8 @@
 
 /* Light theme overrides */
 [data-theme="light"] {
+  --color-profit: #047857;
+  --color-loss: #dc2626;
   --color-surface: #f8fafc;
   --color-surface-secondary: #f1f5f9;
   --color-surface-tertiary: #e2e8f0;
@@ -34,7 +36,7 @@
   --color-border-light: #94a3b8;
   --color-text-primary: #0f172a;
   --color-text-secondary: #475569;
-  --color-text-muted: #94a3b8;
+  --color-text-muted: #64748b;
   --color-glass: #f1f5f9cc;
   --color-glass-border: #00000010;
   --color-profit-bg: #00dc8215;
@@ -42,6 +44,11 @@
   --color-profit-glow: #00dc8230;
   --color-loss-glow: #ff475730;
   --color-accent-bg: #6366f115;
+}
+
+/* Bottom padding that clears the navigation bar, which is taller on phones with a home bar */
+@utility pb-safe-* {
+  padding-bottom: calc(--spacing(--value(integer)) + env(safe-area-inset-bottom));
 }
 
 * {

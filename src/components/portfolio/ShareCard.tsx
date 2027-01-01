@@ -2,6 +2,7 @@
 
 import { useRef, useCallback } from "react";
 import { usePortfolioStore } from "@/stores/portfolio-store";
+import ShareButton from "@/components/game/ShareButton";
 import { useHydration } from "@/hooks/useHydration";
 import { formatCurrency, cn } from "@/lib/utils";
 
@@ -12,7 +13,7 @@ export default function ShareCard() {
 
   const winRate = totalTrades > 0 ? winningTrades / totalTrades : 0;
 
-  const handleShare = useCallback(async () => {
+  const getText = useCallback(() => {
     const text = [
       `SwipeTrade Stats`,
       `Portfolio: ${formatCurrency(balance)}`,
@@ -23,16 +24,7 @@ export default function ShareCard() {
       `Think you can beat me? Try SwipeTrade!`,
     ].join("\n");
 
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "My SwipeTrade Stats", text });
-      } catch {
-        // User cancelled
-      }
-    } else if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      alert("Stats copied to clipboard!");
-    }
+    return text;
   }, [balance, totalPnl, winRate, totalTrades, bestStreak]);
 
   if (!hydrated || totalTrades < 1) return null;
@@ -44,7 +36,7 @@ export default function ShareCard() {
       {/* Preview card */}
       <div
         ref={cardRef}
-        className="rounded-2xl border border-border bg-gradient-to-br from-surface-secondary to-surface-primary p-5 relative overflow-hidden"
+        className="rounded-2xl border border-border bg-gradient-to-br from-surface-secondary to-surface p-5 relative overflow-hidden"
       >
         {/* Background decoration */}
         <div className="absolute top-0 right-0 w-32 h-32 bg-accent/5 rounded-full -translate-y-1/2 translate-x-1/2" />
@@ -84,12 +76,12 @@ export default function ShareCard() {
         </div>
       </div>
 
-      <button
-        onClick={handleShare}
+      <ShareButton
+        getText={getText}
         className="mt-3 w-full rounded-xl bg-accent py-3 text-sm font-bold text-white transition-all hover:bg-accent/90 active:scale-[0.98]"
       >
         Share Stats
-      </button>
+      </ShareButton>
     </div>
   );
 }

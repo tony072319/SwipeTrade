@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import type { Trade } from "@/types/trade";
-import { formatCurrency, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { signedCurrency } from "@/lib/share";
 
 interface BestWorstDayProps {
   trades: Trade[];
@@ -15,7 +16,7 @@ export default function BestWorstDay({ trades }: BestWorstDayProps) {
     // Group trades by date
     const dayMap = new Map<string, { pnl: number; count: number; wins: number }>();
     for (const trade of trades) {
-      const d = new Date(trade.id);
+      const d = new Date(trade.createdAt);
       const key = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
       const existing = dayMap.get(key) || { pnl: 0, count: 0, wins: 0 };
       existing.pnl += trade.pnl;
@@ -48,8 +49,11 @@ export default function BestWorstDay({ trades }: BestWorstDayProps) {
         <div className="rounded-xl border border-profit/10 bg-profit/5 p-3">
           <p className="text-[8px] uppercase text-text-muted">Best Day</p>
           <p className="text-sm font-bold text-text-primary mt-0.5">{best.date}</p>
-          <p className="text-lg font-black text-profit tabular-nums">
-            +{formatCurrency(best.pnl)}
+          <p className={cn(
+            "text-lg font-black tabular-nums",
+            best.pnl >= 0 ? "text-profit" : "text-loss",
+          )}>
+            {signedCurrency(best.pnl)}
           </p>
           <p className="text-[9px] text-text-muted mt-0.5">
             {best.count} trades, {best.wins} wins
@@ -62,7 +66,7 @@ export default function BestWorstDay({ trades }: BestWorstDayProps) {
             "text-lg font-black tabular-nums",
             worst.pnl >= 0 ? "text-profit" : "text-loss",
           )}>
-            {worst.pnl >= 0 ? "+" : ""}{formatCurrency(worst.pnl)}
+            {signedCurrency(worst.pnl)}
           </p>
           <p className="text-[9px] text-text-muted mt-0.5">
             {worst.count} trades, {worst.wins} wins

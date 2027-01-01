@@ -1,6 +1,7 @@
 "use client";
 
 import type { Trade } from "@/types/trade";
+import { signedCurrency } from "@/lib/share";
 import { cn } from "@/lib/utils";
 
 interface StreakHistoryProps {
@@ -11,7 +12,7 @@ export default function StreakHistory({ trades }: StreakHistoryProps) {
   if (trades.length < 5) return null;
 
   // Show last 50 trades as a win/loss strip
-  const recent = trades.slice(-50);
+  const recent = trades.slice(0, 50).reverse(); // stored newest first
 
   return (
     <div className="mx-4 mt-4">
@@ -25,7 +26,7 @@ export default function StreakHistory({ trades }: StreakHistoryProps) {
                 "h-3 flex-1 min-w-[6px] max-w-[12px] rounded-[1px] transition-colors",
                 trade.pnl > 0 ? "bg-profit" : "bg-loss",
               )}
-              title={`Trade ${trades.length - recent.length + i + 1}: ${trade.pnl >= 0 ? "+" : ""}$${trade.pnl.toFixed(2)}`}
+              title={`Trade ${trades.length - recent.length + i + 1}: ${signedCurrency(trade.pnl)}`}
             />
           ))}
         </div>

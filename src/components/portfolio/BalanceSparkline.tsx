@@ -3,6 +3,7 @@
 import { useMemo, useRef, useEffect } from "react";
 import type { Trade } from "@/types/trade";
 import { STARTING_BALANCE } from "@/lib/game/constants";
+import { useCanvasColors } from "@/hooks/useCanvasColors";
 
 interface BalanceSparklineProps {
   trades: Trade[];
@@ -12,6 +13,7 @@ interface BalanceSparklineProps {
 
 export default function BalanceSparkline({ trades, width = 120, height = 32 }: BalanceSparklineProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const colors = useCanvasColors();
 
   const points = useMemo(() => {
     if (trades.length === 0) return [];
@@ -50,10 +52,10 @@ export default function BalanceSparkline({ trades, width = 120, height = 32 }: B
 
     // Draw line
     const lastPoint = points[points.length - 1];
-    const isUp = lastPoint >= STARTING_BALANCE;
+    const color = lastPoint >= STARTING_BALANCE ? colors.profit : colors.loss;
 
     ctx.beginPath();
-    ctx.strokeStyle = isUp ? "#00dc82" : "#ff4757";
+    ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
@@ -74,7 +76,7 @@ export default function BalanceSparkline({ trades, width = 120, height = 32 }: B
     ctx.closePath();
 
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, isUp ? "rgba(0, 220, 130, 0.15)" : "rgba(255, 71, 87, 0.15)");
+    gradient.addColorStop(0, `${color}26`);
     gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = gradient;
     ctx.fill();
@@ -82,9 +84,9 @@ export default function BalanceSparkline({ trades, width = 120, height = 32 }: B
     // Dot at the end
     ctx.beginPath();
     ctx.arc(lastX, lastY, 2, 0, Math.PI * 2);
-    ctx.fillStyle = isUp ? "#00dc82" : "#ff4757";
+    ctx.fillStyle = color;
     ctx.fill();
-  }, [points, width, height]);
+  }, [points, width, height, colors]);
 
   if (points.length < 2) return null;
 

@@ -22,17 +22,16 @@ export default function TimeframePicker({
 
   return (
     <div className="flex items-center gap-1">
-      {/* Random option */}
       <button
         onClick={() => onChange(null)}
         className={cn(
-          "rounded-md px-2 py-1 text-[10px] font-bold uppercase transition-all",
+          "rounded-md px-2 py-1.5 text-xs font-bold transition-all",
           !value
             ? "bg-accent text-white"
             : "bg-surface-tertiary text-text-muted hover:text-text-secondary",
         )}
       >
-        Auto
+        Random
       </button>
 
       {availableTimeframes.map((tf) => {
@@ -43,7 +42,7 @@ export default function TimeframePicker({
             onClick={() => onChange(tf)}
             aria-label={TIMEFRAME_LABELS[tf]}
             className={cn(
-              "rounded-md px-2 py-1 text-[10px] font-bold transition-all",
+              "rounded-md px-2 py-1.5 text-xs font-bold transition-all",
               isSelected
                 ? "bg-accent text-white"
                 : "bg-surface-tertiary text-text-muted hover:text-text-secondary",

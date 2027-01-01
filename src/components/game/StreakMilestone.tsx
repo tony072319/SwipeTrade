@@ -1,12 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePortfolioStore } from "@/stores/portfolio-store";
+import { useHydration } from "@/hooks/useHydration";
 import { cn } from "@/lib/utils";
-
-interface StreakMilestoneProps {
-  streak: number;
-  previousStreak: number;
-}
 
 const MILESTONES: Record<number, { title: string; subtitle: string; emoji: string; color: string }> = {
   3: { title: "Hat Trick!", subtitle: "3 wins in a row", emoji: "\uD83C\uDFA9", color: "from-blue-500 to-cyan-400" },
@@ -18,24 +15,26 @@ const MILESTONES: Record<number, { title: string; subtitle: string; emoji: strin
   25: { title: "Mythical!", subtitle: "25 consecutive victories", emoji: "\uD83D\uDD31", color: "from-violet-500 to-purple-300" },
 };
 
-export default function StreakMilestone({ streak, previousStreak }: StreakMilestoneProps) {
-  const [show, setShow] = useState(false);
+export default function StreakMilestone() {
+  const hydrated = useHydration();
+  const streak = usePortfolioStore((s) => s.currentStreak);
+  const previousRef = useRef<number | null>(null);
   const [milestone, setMilestone] = useState<(typeof MILESTONES)[number] | null>(null);
 
+  // Only a win just now counts, not a streak that was already there on load
   useEffect(() => {
-    // Check if we just crossed a milestone threshold
-    const milestoneKeys = Object.keys(MILESTONES).map(Number).sort((a, b) => a - b);
-    for (const key of milestoneKeys) {
-      if (streak >= key && previousStreak < key) {
-        setMilestone(MILESTONES[key]);
-        setShow(true);
-        const timer = setTimeout(() => setShow(false), 3500);
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [streak, previousStreak]);
+    if (!hydrated) return;
+    if (streak - 1 === previousRef.current && MILESTONES[streak]) setMilestone(MILESTONES[streak]);
+    previousRef.current = streak;
+  }, [hydrated, streak]);
 
-  if (!show || !milestone) return null;
+  useEffect(() => {
+    if (!milestone) return;
+    const timer = setTimeout(() => setMilestone(null), 3500);
+    return () => clearTimeout(timer);
+  }, [milestone]);
+
+  if (!milestone) return null;
 
   return (
     <div className="fixed inset-0 z-[90] pointer-events-none flex items-center justify-center">

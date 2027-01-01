@@ -1,17 +1,21 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useEscape } from "@/hooks/useEscape";
 
-const CURRENT_VERSION = "1.6.0";
+const CURRENT_VERSION = "1.7.0";
 
 const UPDATES = [
+  "Trade review: see your best point, worst point and which patterns worked",
+  "Share your Daily Challenge result, and keep a streak of days going",
+  "Simpler Play screen: bet, leverage and confidence are under Change",
   "Daily, Speed and Challenge modes fixed: the reveal now plays to the end",
   "Daily Challenge: the same 10 charts for every player",
   "Real crypto candles: true 1m to 1D timeframes, with volume",
   "Stock charts now use regular market hours only",
   "Entry line: see the price you entered at on the chart",
   "P&L always uses real, unadjusted market prices",
-  "Real prices in the ticker and Market Watch",
+  "Real prices in Market Watch",
 ];
 
 export default function WhatsNew() {
@@ -29,10 +33,15 @@ export default function WhatsNew() {
     }
   }, []);
 
+  useEscape(() => setOpen(false), open);
+
   if (!open) return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="What's new"
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md animate-fade-in"
       onClick={() => setOpen(false)}
     >

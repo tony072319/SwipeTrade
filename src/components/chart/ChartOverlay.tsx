@@ -3,78 +3,71 @@
 import type { ReactNode } from "react";
 import type { Asset, TimeFrame, Candle } from "@/types/chart";
 import { TIMEFRAME_LABELS } from "@/lib/data/assets";
-import { formatPrice } from "@/lib/utils";
-import PatternLabels from "@/components/game/PatternLabels";
+import { formatPercent, cn } from "@/lib/utils";
 
 interface ChartOverlayProps {
   asset: Asset;
   timeframe: TimeFrame;
+  /** Makes the asset a button */
   onAssetClick?: () => void;
+  /** Makes the timeframe a button */
+  onTimeframeClick?: () => void;
   candles?: Candle[];
-  /** Extra controls, shown below the price row */
+  /** Shows an Indicators button at the right end */
+  onIndicatorsClick?: () => void;
+  /** Shown below the row */
   children?: ReactNode;
+}
+
+const CHIP = "flex items-center gap-1 rounded-lg border border-glass-border bg-surface-secondary/90 px-2.5 py-1.5 backdrop-blur-sm";
+
+function Chip({ label, onClick, children }: { label: string; onClick?: () => void; children: ReactNode }) {
+  if (!onClick) return <span className={CHIP}>{children}</span>;
+  return (
+    <button onClick={onClick} aria-label={label} className={cn(CHIP, "pointer-events-auto transition-colors hover:bg-surface-tertiary")}>
+      {children}
+      <span className="text-[10px] text-text-muted">▾</span>
+    </button>
+  );
 }
 
 export default function ChartOverlay({
   asset,
   timeframe,
   onAssetClick,
+  onTimeframeClick,
   candles,
+  onIndicatorsClick,
   children,
 }: ChartOverlayProps) {
-  const lastCandle = candles?.[candles.length - 1];
-  const firstCandle = candles?.[0];
+  const change = candles?.length
+    ? (candles[candles.length - 1].close - candles[0].open) / candles[0].open
+    : null;
 
   return (
-    <div className="pointer-events-none absolute left-3 top-3 z-10">
-        <div className="flex items-center gap-1.5">
+    <div className="pointer-events-none absolute inset-x-3 top-2 z-10">
+      <div className="flex items-center gap-1.5">
+        <Chip label={`Change asset: ${asset.symbol}`} onClick={onAssetClick}>
+          <span className="text-sm font-black tracking-wide text-text-primary">{asset.symbol}</span>
+        </Chip>
+        <Chip label={`Change timeframe: ${TIMEFRAME_LABELS[timeframe]}`} onClick={onTimeframeClick}>
+          <span className="text-xs font-bold leading-5 text-text-secondary">{TIMEFRAME_LABELS[timeframe]}</span>
+        </Chip>
+        {change !== null && (
+          <span className={cn("ml-1 text-xs font-bold tabular-nums", change >= 0 ? "text-profit" : "text-loss")}>
+            {formatPercent(change)}
+          </span>
+        )}
+        {onIndicatorsClick && (
           <button
-            onClick={onAssetClick}
-            className="pointer-events-auto flex items-center gap-1 rounded-lg bg-surface-secondary/90 px-2.5 py-1.5 backdrop-blur-sm transition-colors hover:bg-surface-tertiary border border-glass-border"
+            onClick={onIndicatorsClick}
+            className={cn(CHIP, "pointer-events-auto ml-auto text-xs font-bold leading-5 text-text-secondary transition-colors hover:bg-surface-tertiary")}
           >
-            <span className="text-sm font-black text-text-primary tracking-wide">{asset.symbol}</span>
-            <span className="text-[10px] text-text-muted hidden sm:inline">{asset.name}</span>
-            <span className="text-text-muted text-[10px]">▾</span>
+            Indicators
           </button>
-          <span className="rounded-lg bg-surface-secondary/90 px-2 py-1.5 text-[10px] font-bold text-text-secondary backdrop-blur-sm border border-glass-border">
-            {TIMEFRAME_LABELS[timeframe]}
-          </span>
-          <span className={`rounded-lg px-2 py-1.5 text-[9px] font-bold uppercase backdrop-blur-sm border ${
-            asset.type === "crypto" ? "bg-accent/10 text-accent border-accent/20" : "bg-surface-secondary/90 text-text-muted border-glass-border"
-          }`}>
-            {asset.type === "crypto" ? "Crypto" : "Stock"}
-          </span>
-          {candles && candles.length > 1 && firstCandle && lastCandle && (() => {
-            const pctChange = ((lastCandle.close - firstCandle.open) / firstCandle.open) * 100;
-            const isUp = pctChange >= 0;
-            return (
-              <span className={`rounded-lg px-2 py-1.5 text-[10px] font-bold tabular-nums backdrop-blur-sm border ${
-                isUp ? "bg-profit/10 text-profit border-profit/20" : "bg-loss/10 text-loss border-loss/20"
-              }`}>
-                {isUp ? "+" : ""}{pctChange.toFixed(2)}%
-              </span>
-            );
-          })()}
-        </div>
-
-        {/* OHLC */}
-        {lastCandle && (
-          <div className="mt-0.5 flex items-center gap-2 text-[8px] font-mono tabular-nums">
-            <span className="text-text-muted">O<span className="text-text-secondary ml-0.5">{formatPrice(lastCandle.open)}</span></span>
-            <span className="text-text-muted">H<span className="text-profit ml-0.5">{formatPrice(lastCandle.high)}</span></span>
-            <span className="text-text-muted">L<span className="text-loss ml-0.5">{formatPrice(lastCandle.low)}</span></span>
-            <span className="text-text-muted">C<span className={`ml-0.5 ${lastCandle.close >= lastCandle.open ? "text-profit" : "text-loss"}`}>{formatPrice(lastCandle.close)}</span></span>
-          </div>
         )}
-
-        {children && <div className="pointer-events-auto mt-1.5">{children}</div>}
-
-        {/* Patterns */}
-        {candles && candles.length > 10 && (
-          <div className="mt-1.5">
-            <PatternLabels candles={candles} />
-          </div>
-        )}
+      </div>
+      {children && <div className="pointer-events-auto mt-1.5 w-fit">{children}</div>}
     </div>
   );
 }

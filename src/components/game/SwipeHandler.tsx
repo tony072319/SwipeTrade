@@ -79,31 +79,15 @@ export default function SwipeHandler({
         </div>
       )}
 
-      {/* Swipe progress indicator at edges */}
+      {/* Glow at the edge being swiped to */}
       {swiping && deltaX !== 0 && (
-        <>
-          {/* Edge glow line */}
-          <div
-            className="pointer-events-none absolute inset-y-0 z-10 w-0.5"
-            style={{
-              [deltaX > 0 ? "right" : "left"]: 0,
-              opacity: opacity * 0.8,
-              backgroundColor: deltaX > 0 ? "#00dc82" : "#ff4757",
-              boxShadow: `0 0 30px 5px ${deltaX > 0 ? "#00dc8260" : "#ff475760"}`,
-            }}
-          />
-
-          {/* Corner indicators */}
-          <div
-            className={cn(
-              "pointer-events-none absolute top-3 z-10 rounded-full px-2 py-0.5 text-[9px] font-bold",
-              deltaX > 0 ? "right-3 bg-profit/20 text-profit" : "left-3 bg-loss/20 text-loss",
-            )}
-            style={{ opacity }}
-          >
-            {deltaX > 0 ? "LONG" : "SHORT"}
-          </div>
-        </>
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-y-0 z-10 w-0.5 shadow-[0_0_30px_5px]",
+            deltaX > 0 ? "right-0 bg-profit shadow-profit/40" : "left-0 bg-loss shadow-loss/40",
+          )}
+          style={{ opacity: opacity * 0.8 }}
+        />
       )}
     </div>
   );

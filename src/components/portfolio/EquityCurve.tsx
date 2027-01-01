@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { Trade } from "@/types/trade";
 import { STARTING_BALANCE } from "@/lib/game/constants";
+import { useCanvasColors } from "@/hooks/useCanvasColors";
 
 interface EquityCurveProps {
   trades: Trade[];
@@ -10,6 +11,7 @@ interface EquityCurveProps {
 
 export default function EquityCurve({ trades }: EquityCurveProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const colors = useCanvasColors();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -47,7 +49,7 @@ export default function EquityCurve({ trades }: EquityCurveProps) {
     ctx.clearRect(0, 0, w, h);
 
     // Grid lines
-    ctx.strokeStyle = "#1e293b40";
+    ctx.strokeStyle = `${colors.muted}40`;
     ctx.lineWidth = 0.5;
     for (let i = 0; i <= 4; i++) {
       const y = padding.top + (chartH * i) / 4;
@@ -58,7 +60,7 @@ export default function EquityCurve({ trades }: EquityCurveProps) {
 
       // Label
       const val = maxVal - (range * i) / 4;
-      ctx.fillStyle = "#64748b";
+      ctx.fillStyle = colors.muted;
       ctx.font = "10px Inter, system-ui, sans-serif";
       ctx.textAlign = "right";
       ctx.fillText(`$${Math.round(val).toLocaleString()}`, padding.left - 4, y + 3);
@@ -74,8 +76,8 @@ export default function EquityCurve({ trades }: EquityCurveProps) {
     }
 
     const lastVal = points[points.length - 1];
-    const isProfit = lastVal >= STARTING_BALANCE;
-    ctx.strokeStyle = isProfit ? "#00dc82" : "#ff4757";
+    const color = lastVal >= STARTING_BALANCE ? colors.profit : colors.loss;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -87,7 +89,7 @@ export default function EquityCurve({ trades }: EquityCurveProps) {
     ctx.closePath();
 
     const gradient = ctx.createLinearGradient(0, padding.top, 0, padding.top + chartH);
-    gradient.addColorStop(0, isProfit ? "#00dc8215" : "#ff475715");
+    gradient.addColorStop(0, `${color}15`);
     gradient.addColorStop(1, "transparent");
     ctx.fillStyle = gradient;
     ctx.fill();
@@ -97,17 +99,17 @@ export default function EquityCurve({ trades }: EquityCurveProps) {
     ctx.setLineDash([4, 4]);
     ctx.moveTo(padding.left, gradientY);
     ctx.lineTo(w - padding.right, gradientY);
-    ctx.strokeStyle = "#64748b40";
+    ctx.strokeStyle = `${colors.muted}40`;
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.setLineDash([]);
 
     // Trade count label
-    ctx.fillStyle = "#64748b";
+    ctx.fillStyle = colors.muted;
     ctx.font = "10px Inter, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(`${points.length - 1} trades`, w / 2, h - 4);
-  }, [trades]);
+  }, [trades, colors]);
 
   if (trades.length < 2) return null;
 

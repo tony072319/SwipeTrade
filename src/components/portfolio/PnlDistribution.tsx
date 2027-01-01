@@ -2,6 +2,7 @@
 
 import { useRef, useEffect, useMemo } from "react";
 import type { Trade } from "@/types/trade";
+import { useCanvasColors } from "@/hooks/useCanvasColors";
 
 interface PnlDistributionProps {
   trades: Trade[];
@@ -9,6 +10,7 @@ interface PnlDistributionProps {
 
 export default function PnlDistribution({ trades }: PnlDistributionProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const colors = useCanvasColors();
 
   const buckets = useMemo(() => {
     if (trades.length < 5) return null;
@@ -69,7 +71,7 @@ export default function PnlDistribution({ trades }: PnlDistributionProps) {
       const midValue = buckets.starts[i] + buckets.bucketSize / 2;
       const isProfit = midValue >= 0;
 
-      ctx.fillStyle = isProfit ? "rgba(0, 220, 130, 0.6)" : "rgba(255, 71, 87, 0.6)";
+      ctx.fillStyle = `${isProfit ? colors.profit : colors.loss}99`;
       ctx.beginPath();
       ctx.roundRect(x, y, barWidth, barH, [3, 3, 0, 0]);
       ctx.fill();
@@ -85,9 +87,10 @@ export default function PnlDistribution({ trades }: PnlDistributionProps) {
 
     // Zero line
     const zeroIdx = Math.floor((0 - buckets.starts[0]) / buckets.bucketSize);
-    if (zeroIdx >= 0 && zeroIdx < buckets.counts.length) {
-      const zeroX = padding.left + (chartW / buckets.counts.length) * zeroIdx;
-      ctx.strokeStyle = "rgba(255,255,255,0.2)";
+    const hasZero = zeroIdx >= 0 && zeroIdx < buckets.counts.length;
+    const zeroX = padding.left + (chartW / buckets.counts.length) * zeroIdx;
+    if (hasZero) {
+      ctx.strokeStyle = `${colors.muted}80`;
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.moveTo(zeroX, padding.top);
@@ -95,23 +98,24 @@ export default function PnlDistribution({ trades }: PnlDistributionProps) {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.fillStyle = "rgba(255,255,255,0.3)";
+      ctx.fillStyle = colors.muted;
       ctx.font = "8px system-ui";
       ctx.textAlign = "center";
       ctx.fillText("$0", zeroX, h - 4);
     }
 
     // X axis labels
-    ctx.fillStyle = "rgba(255,255,255,0.2)";
+    ctx.fillStyle = colors.muted;
     ctx.font = "7px system-ui";
     ctx.textAlign = "center";
     const labelStep = Math.max(1, Math.floor(buckets.counts.length / 4));
     for (let i = 0; i < buckets.counts.length; i += labelStep) {
       const val = buckets.starts[i];
       const x = padding.left + (chartW / buckets.counts.length) * i + barWidth / 2;
-      ctx.fillText(`$${Math.round(val)}`, x, h - 4);
+      if (hasZero && Math.abs(x - zeroX) < 28) continue; // would run into "$0"
+      ctx.fillText(`${val < 0 ? "-" : ""}$${Math.round(Math.abs(val))}`, x, h - 4);
     }
-  }, [buckets]);
+  }, [buckets, colors]);
 
   if (!buckets || trades.length < 5) return null;
 

@@ -3,32 +3,47 @@
 import { useState, useCallback, useEffect } from "react";
 import { useDailyStore, DAILY_CHALLENGE_COUNT } from "@/stores/daily-store";
 import { useHydration } from "@/hooks/useHydration";
-import { useGameStore } from "@/stores/game-store";
+import { useGameKeys } from "@/hooks/useGameKeys";
+import { useRecap } from "@/hooks/useRecap";
+import ShareButton from "@/components/game/ShareButton";
+import { useGame } from "@/stores/game-store";
 import { useChart } from "@/hooks/useChart";
 import { calculateTrade } from "@/lib/game/engine";
-import { getDailyDate } from "@/lib/game/daily";
+import { dailyShareText, signedCurrency } from "@/lib/share";
+import { getDailyDate, getDailyStreak } from "@/lib/game/daily";
 import ChartError from "@/components/chart/ChartError";
-import { formatCurrency, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import ChartReveal from "@/components/chart/ChartReveal";
 import ChartOverlay from "@/components/chart/ChartOverlay";
+import DirectionButtons from "@/components/game/DirectionButtons";
 import SwipeHandler from "@/components/game/SwipeHandler";
 import TradeResult from "@/components/game/TradeResult";
+import type { ChartData } from "@/types/chart";
 import type { Direction } from "@/types/trade";
 import CountdownTimer from "@/components/daily/CountdownTimer";
+
+const DAILY_BET = 1000;
+
+function getTrade(chart: ChartData, direction: Direction) {
+  return calculateTrade({
+    direction,
+    leverage: 1,
+    entryPrice: chart.visibleCandles[chart.visibleCandles.length - 1].close,
+    exitPrice: chart.hiddenCandles[chart.hiddenCandles.length - 1].close,
+    betAmount: DAILY_BET,
+  });
+}
 
 export default function DailyPage() {
   const hydrated = useHydration();
   const {
     currentDate,
     currentIndex,
-    totalPnl,
-    tradesWon,
     completed,
     trades: dailyTrades,
     pastResults,
     startDaily,
     recordDailyTrade,
-    completeDaily,
   } = useDailyStore();
 
   // Someone still playing at midnight finishes the challenge they started
@@ -46,13 +61,17 @@ export default function DailyPage() {
     setRevealing,
     setResult,
     reset,
-  } = useGameStore();
+  } = useGame();
 
   const [started, setStarted] = useState(false);
   // The round on screen. currentIndex moves on as soon as a trade is recorded,
   // but the result has to stay up until the player taps Next.
   const [round, setRound] = useState(0);
-  const [balance] = useState(10000); // Fixed balance for daily
+  const { recap, reviewMarkers } = useRecap(chart, result);
+  const streak = getDailyStreak(pastResults.map((r) => r.date), today);
+  // Trades are recorded early; the score must not give the result away
+  const settled = dailyTrades.slice(0, phase === "result" ? round + 1 : round);
+  const totalPnl = settled.reduce((sum, t) => sum + t.pnl, 0);
 
   const isCompletedToday = hydrated && currentDate === today && completed;
   const isInProgress = hydrated && currentDate === today && !completed && currentIndex > 0;
@@ -90,89 +109,57 @@ export default function DailyPage() {
     }
   }, [phase, setRevealing]);
 
+  // The trade counts from the moment it is made, so that leaving during the
+  // reveal and coming back is not a second try at a known chart
   const handleSwipe = useCallback(
     (dir: Direction) => {
-      if (phase !== "viewing") return;
+      if (phase !== "viewing" || !chart) return;
       submitSwipe(dir);
+      const trade = getTrade(chart, dir);
+      recordDailyTrade({ asset: chart.asset.symbol, direction: dir, pnl: trade.pnl, isWin: trade.isWin });
     },
-    [phase, submitSwipe],
+    [phase, chart, submitSwipe, recordDailyTrade],
   );
 
   const handleRevealComplete = useCallback(() => {
     if (!chart || !direction) return;
-    const entryPrice = chart.visibleCandles[chart.visibleCandles.length - 1].close;
-    const exitPrice = chart.hiddenCandles[chart.hiddenCandles.length - 1].close;
-    const betAmount = 1000; // Fixed bet for daily
-    const tradeResult = calculateTrade({ direction, leverage: 1, entryPrice, exitPrice, betAmount });
-    setResult(tradeResult);
-
-    recordDailyTrade({
-      asset: chart.asset.symbol,
-      direction,
-      pnl: tradeResult.pnl,
-      isWin: tradeResult.isWin,
-    });
-  }, [chart, direction, setResult, recordDailyTrade]);
+    setResult(getTrade(chart, direction));
+  }, [chart, direction, setResult]);
 
   const handleNext = useCallback(() => {
-    if (currentIndex >= DAILY_CHALLENGE_COUNT) {
-      completeDaily();
+    if (round + 1 < DAILY_CHALLENGE_COUNT) {
+      setRound(round + 1); // loads the next chart
+    } else {
       setStarted(false);
       reset();
-      return;
     }
-    setRound(currentIndex); // loads the next chart
-  }, [currentIndex, completeDaily, reset]);
+  }, [round, reset]);
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-
-      if (phase === "viewing") {
-        if (e.key === "ArrowLeft" || e.key.toLowerCase() === "s") {
-          e.preventDefault();
-          handleSwipe("short");
-        } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "l") {
-          e.preventDefault();
-          handleSwipe("long");
-        }
-      } else if (phase === "result") {
-        if (e.key === " " || e.key === "Enter") {
-          e.preventDefault();
-          handleNext();
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [phase, handleSwipe, handleNext]);
+  useGameKeys({
+    onPick: phase === "viewing" ? handleSwipe : undefined,
+    onNext: phase === "result" ? handleNext : undefined,
+  });
 
   // Auto-resume if in progress
   useEffect(() => {
     if (!isInProgress || started) return;
-    if (currentIndex >= DAILY_CHALLENGE_COUNT) {
-      completeDaily(); // left on the last result without tapping Next
-    } else {
-      setRound(currentIndex);
-      setStarted(true);
-    }
-  }, [isInProgress, started, currentIndex, completeDaily]);
+    setRound(currentIndex);
+    setStarted(true);
+  }, [isInProgress, started, currentIndex]);
 
   if (!hydrated) {
     return (
-      <main className="flex min-h-dvh items-center justify-center pb-16">
+      <main className="flex min-h-dvh items-center justify-center pb-safe-16">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-accent" />
       </main>
     );
   }
 
-  // Show completed screen
-  if (isCompletedToday) {
+  // Show completed screen, once the last result has been seen
+  if (isCompletedToday && !started) {
     const todayResult = pastResults.find((r) => r.date === today);
     return (
-      <main className="min-h-dvh pb-20">
+      <main className="min-h-dvh pb-safe-20">
         <div className="border-b border-border px-4 py-4">
           <h1 className="text-xl font-bold">Daily Challenge</h1>
           <p className="mt-0.5 text-xs text-text-muted">{today}</p>
@@ -184,11 +171,27 @@ export default function DailyPage() {
             "mt-2 text-4xl font-black tabular-nums",
             (todayResult?.totalPnl ?? 0) >= 0 ? "text-profit" : "text-loss",
           )}>
-            {(todayResult?.totalPnl ?? 0) >= 0 ? "+" : ""}{formatCurrency(todayResult?.totalPnl ?? 0)}
+            {signedCurrency(todayResult?.totalPnl ?? 0)}
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             {todayResult?.tradesWon ?? 0}/{todayResult?.totalTrades ?? 0} trades won
+            {streak >= 2 && ` · ${streak}-day streak`}
           </p>
+          {todayResult && (
+            <>
+              <div className="mx-auto mt-4 grid w-fit grid-cols-5 gap-1.5" aria-hidden>
+                {todayResult.trades.map((t, i) => (
+                  <div key={i} className={cn("h-7 w-7 rounded-md", t.isWin ? "bg-profit" : "bg-loss")} />
+                ))}
+              </div>
+              <ShareButton
+                getText={() => dailyShareText(todayResult, `${window.location.origin}/daily`)}
+                className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-bold text-white transition-all hover:bg-accent/90 active:scale-[0.98]"
+              >
+                Share Result
+              </ShareButton>
+            </>
+          )}
         </div>
 
         {todayResult && (
@@ -210,7 +213,7 @@ export default function DailyPage() {
                   "text-sm font-semibold tabular-nums",
                   t.pnl >= 0 ? "text-profit" : "text-loss",
                 )}>
-                  {t.pnl >= 0 ? "+" : ""}{formatCurrency(t.pnl)}
+                  {signedCurrency(t.pnl)}
                 </span>
               </div>
             ))}
@@ -231,7 +234,7 @@ export default function DailyPage() {
                   "text-sm font-semibold tabular-nums",
                   r.totalPnl >= 0 ? "text-profit" : "text-loss",
                 )}>
-                  {r.totalPnl >= 0 ? "+" : ""}{formatCurrency(r.totalPnl)}
+                  {signedCurrency(r.totalPnl)}
                 </span>
               </div>
             ))}
@@ -249,7 +252,7 @@ export default function DailyPage() {
   // Show start screen
   if (!started) {
     return (
-      <main className="min-h-dvh pb-20">
+      <main className="min-h-dvh pb-safe-20">
         <div className="border-b border-border px-4 py-4">
           <h1 className="text-xl font-bold">Daily Challenge</h1>
           <p className="mt-0.5 text-xs text-text-muted">{today}</p>
@@ -271,6 +274,9 @@ export default function DailyPage() {
           <p className="mt-1 text-xs text-text-muted">
             No leverage. Pure skill.
           </p>
+          {streak >= 2 && (
+            <p className="mt-4 text-sm font-bold text-accent">{streak}-day streak. Play today to keep it going.</p>
+          )}
 
           <button
             onClick={handleStart}
@@ -294,7 +300,7 @@ export default function DailyPage() {
                   "text-sm font-semibold tabular-nums",
                   r.totalPnl >= 0 ? "text-profit" : "text-loss",
                 )}>
-                  {r.totalPnl >= 0 ? "+" : ""}{formatCurrency(r.totalPnl)}
+                  {signedCurrency(r.totalPnl)}
                 </span>
               </div>
             ))}
@@ -306,7 +312,7 @@ export default function DailyPage() {
 
   // In-game daily challenge screen
   return (
-    <main className="flex h-dvh flex-col pb-14">
+    <main className="flex h-dvh flex-col pb-safe-14">
       {/* Progress header */}
       <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface-secondary/50 px-4 py-3">
         <div>
@@ -327,13 +333,13 @@ export default function DailyPage() {
               "text-xs font-bold tabular-nums",
               totalPnl >= 0 ? "text-profit" : "text-loss",
             )}>
-              {totalPnl >= 0 ? "+" : ""}{formatCurrency(totalPnl)}
+              {signedCurrency(totalPnl)}
             </span>
           </div>
           <div className="flex flex-col items-end">
             <span className="text-[9px] uppercase tracking-wider text-text-muted">Won</span>
             <span className="text-xs font-bold tabular-nums text-text-secondary">
-              {tradesWon}
+              {settled.filter((t) => t.isWin).length}
             </span>
           </div>
         </div>
@@ -343,7 +349,7 @@ export default function DailyPage() {
       <div className="h-1 bg-border">
         <div
           className="h-full bg-accent transition-all duration-300"
-          style={{ width: `${(currentIndex / DAILY_CHALLENGE_COUNT) * 100}%` }}
+          style={{ width: `${(settled.length / DAILY_CHALLENGE_COUNT) * 100}%` }}
         />
       </div>
 
@@ -353,10 +359,7 @@ export default function DailyPage() {
 
         {phase === "loading" && !error && (
           <div className="flex h-full items-center justify-center">
-            <div className="flex flex-col items-center gap-3">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-accent" />
-              <p className="text-sm text-text-muted">Loading chart...</p>
-            </div>
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-accent" />
           </div>
         )}
 
@@ -365,48 +368,29 @@ export default function DailyPage() {
             <ChartOverlay
               asset={chart.asset}
               timeframe={chart.timeframe}
+              candles={chart.visibleCandles}
             />
 
             <SwipeHandler enabled={phase === "viewing"} onSwipe={handleSwipe}>
-              <div className="h-full px-1 pt-10 pb-2">
+              <div className="h-full px-1 pt-12 pb-2">
                 <ChartReveal
                   visibleCandles={chart.visibleCandles}
                   hiddenCandles={chart.hiddenCandles}
                   revealing={phase === "revealing"}
                   onRevealComplete={handleRevealComplete}
-                  entryPrice={
-                    direction
-                      ? chart.visibleCandles[chart.visibleCandles.length - 1].close
-                      : undefined
-                  }
+                  direction={direction}
+                  reviewMarkers={reviewMarkers}
                 />
               </div>
             </SwipeHandler>
-
-            {phase === "result" && result && (
-              <TradeResult result={result} balance={balance} onNext={handleNext} />
-            )}
           </>
         )}
       </div>
 
-      {/* Bottom controls */}
-      <div className="shrink-0 border-t border-border bg-surface-secondary/30 px-4 py-3">
+      {/* Bottom controls. The minimum height keeps the chart still from loading to reveal */}
+      <div className="flex min-h-20 shrink-0 flex-col justify-center border-t border-border bg-surface-secondary/30 px-4 py-3">
         {phase === "viewing" && (
-          <div className="flex gap-2">
-            <button
-              onClick={() => handleSwipe("short")}
-              className="flex-1 rounded-xl border border-loss/20 bg-loss/10 py-3 text-sm font-black text-loss transition-all hover:bg-loss/20 active:scale-[0.98]"
-            >
-              ← SHORT
-            </button>
-            <button
-              onClick={() => handleSwipe("long")}
-              className="flex-1 rounded-xl border border-profit/20 bg-profit/10 py-3 text-sm font-black text-profit transition-all hover:bg-profit/20 active:scale-[0.98]"
-            >
-              LONG →
-            </button>
-          </div>
+          <DirectionButtons onPick={handleSwipe} />
         )}
 
         {(phase === "swiped" || phase === "revealing") && (
@@ -418,14 +402,15 @@ export default function DailyPage() {
           </div>
         )}
 
-        {phase === "result" && (
-          <div className="py-3 text-center">
-            <p className="text-xs text-text-muted">
-              {currentIndex >= DAILY_CHALLENGE_COUNT
-                ? "Challenge complete! Tap Next to see results."
-                : `Round ${currentIndex}/${DAILY_CHALLENGE_COUNT} — Tap Next to continue`}
-            </p>
-          </div>
+        {phase === "result" && result && recap && chart && (
+          <TradeResult
+            asset={chart.asset}
+            result={result}
+            recap={recap}
+            onNext={handleNext}
+            nextLabel={round + 1 < DAILY_CHALLENGE_COUNT ? undefined : "See Results"}
+            canShare={false}
+          />
         )}
       </div>
     </main>

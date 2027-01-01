@@ -12,50 +12,6 @@ interface ConfidenceEntry {
   won: boolean;
 }
 
-interface ConfidenceRatingProps {
-  onRate: (confidence: number) => void;
-  value: number;
-}
-
-// Confidence multipliers for bet sizing
-export const CONFIDENCE_MULTIPLIER: Record<number, number> = {
-  1: 0.5,  // Low — half bet
-  2: 1.0,  // Med — normal bet
-  3: 1.5,  // High — 1.5x bet
-};
-
-export function ConfidenceRating({ onRate, value }: ConfidenceRatingProps) {
-  const levels = [
-    { value: 1, label: "Low", hint: "0.5x bet", color: "text-loss" },
-    { value: 2, label: "Med", hint: "1x bet", color: "text-text-secondary" },
-    { value: 3, label: "High", hint: "1.5x bet", color: "text-profit" },
-  ];
-
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className="hidden text-[9px] uppercase tracking-wider text-text-muted min-[380px]:inline">Conf</span>
-      <div className="flex gap-0.5">
-        {levels.map((l) => (
-          <button
-            key={l.value}
-            onClick={() => onRate(l.value)}
-            aria-label={`${l.label} confidence — ${l.hint}`}
-            title={l.hint}
-            className={cn(
-              "rounded-md px-2 py-1 text-[10px] font-bold transition-all",
-              value === l.value
-                ? l.value === 1 ? "bg-loss/80 text-white" : l.value === 3 ? "bg-profit/80 text-white" : "bg-accent text-white"
-                : "bg-surface-tertiary text-text-muted hover:bg-surface-tertiary/80",
-            )}
-          >
-            {l.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // Confidence calibration chart shown in profile
 export function ConfidenceCalibration() {
   const hydrated = useHydration();

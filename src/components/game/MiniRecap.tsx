@@ -4,11 +4,12 @@ import { useEffect, useState, useCallback } from "react";
 import { usePortfolioStore } from "@/stores/portfolio-store";
 import { useHydration } from "@/hooks/useHydration";
 import { formatCurrency, cn } from "@/lib/utils";
+import type { GamePhase } from "@/types/game";
 
 const RECAP_INTERVAL = 10; // Show every 10 trades
 const RECAP_KEY = "swipetrade-last-recap-count";
 
-export default function MiniRecap() {
+export default function MiniRecap({ phase }: { phase: GamePhase }) {
   const hydrated = useHydration();
   const totalTrades = usePortfolioStore((s) => s.totalTrades);
   const trades = usePortfolioStore((s) => s.trades);
@@ -26,19 +27,24 @@ export default function MiniRecap() {
     }
   }, [hydrated, totalTrades]);
 
+  // Out of the way once the next chart loads
+  useEffect(() => {
+    if (phase !== "result") setShow(false);
+  }, [phase]);
+
   const dismiss = useCallback(() => setShow(false), []);
 
   if (!show || trades.length < RECAP_INTERVAL) return null;
 
-  const last10 = trades.slice(-RECAP_INTERVAL);
+  const last10 = trades.slice(0, RECAP_INTERVAL).reverse(); // stored newest first
   const pnl = last10.reduce((sum, t) => sum + t.pnl, 0);
   const wins = last10.filter((t) => t.pnl > 0).length;
   const winRate = wins / last10.length;
 
   return (
-    <div className="fixed inset-0 z-[80] pointer-events-none flex items-end justify-center pb-20 animate-fade-in">
+    <div className="fixed inset-0 z-[80] pointer-events-none flex items-start justify-center pt-24 animate-fade-in">
       <div
-        className="pointer-events-auto mx-4 w-full max-w-sm rounded-2xl border border-accent/20 bg-surface-secondary p-4 shadow-2xl animate-slide-up"
+        className="pointer-events-auto mx-4 w-full max-w-sm rounded-2xl border border-accent/20 bg-surface-secondary p-4 shadow-2xl animate-scale-in"
         onClick={dismiss}
       >
         <div className="flex items-center justify-between mb-2">

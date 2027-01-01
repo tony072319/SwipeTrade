@@ -17,20 +17,43 @@ import {
 } from "lightweight-charts";
 import type { Candle } from "@/types/chart";
 import type { IndicatorData } from "@/types/chart";
+import type { Direction } from "@/types/trade";
 import type { IndicatorId } from "@/stores/settings-store";
 import { CANDLE_REVEAL_INTERVAL_MS } from "@/lib/game/constants";
-import { formatPrice, getPriceDecimals } from "@/lib/utils";
+import { CANVAS_COLORS } from "@/hooks/useCanvasColors";
+import { getReturn } from "@/lib/game/engine";
+import { cn, formatPercent, formatPrice, getPriceDecimals } from "@/lib/utils";
+
+export interface ChartMarker {
+  time: number;
+  text: string;
+  kind: "entry" | "best" | "win" | "loss";
+  above: boolean;
+}
+
+const MARKER_COLORS = {
+  dark: { entry: "#fbbf24", best: "#94a3b8", win: CANVAS_COLORS.dark.profit, loss: CANVAS_COLORS.dark.loss },
+  light: { entry: "#b45309", best: "#475569", win: CANVAS_COLORS.light.profit, loss: CANVAS_COLORS.light.loss },
+};
+
+function getTheme(): "light" | "dark" {
+  return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+}
 
 interface ChartRevealProps {
   visibleCandles: Candle[];
   hiddenCandles: Candle[];
   revealing: boolean;
   onRevealComplete: () => void;
-  entryPrice?: number;
+  /** The side taken, once the player has traded */
+  direction?: Direction | null;
+  leverage?: number;
   enabledIndicators?: IndicatorId[];
   visibleIndicatorData?: IndicatorData;
   hiddenIndicatorData?: IndicatorData;
   revealSpeed?: 1 | 2 | 4;
+  /** Points to call out once the reveal is over */
+  reviewMarkers?: ChartMarker[];
 }
 
 // Shared default: a new array on every render would rebuild the chart each time
@@ -56,11 +79,13 @@ export default function ChartReveal({
   hiddenCandles,
   revealing,
   onRevealComplete,
-  entryPrice,
+  direction,
+  leverage = 1,
   enabledIndicators = NO_INDICATORS,
   visibleIndicatorData,
   hiddenIndicatorData,
   revealSpeed = 1,
+  reviewMarkers,
 }: ChartRevealProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rsiContainerRef = useRef<HTMLDivElement>(null);
@@ -82,6 +107,9 @@ export default function ChartReveal({
   const macdHistSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
 
+  // A trade opens at the last price the player could see
+  const entryPrice = direction ? visibleCandles[visibleCandles.length - 1]?.close : undefined;
+
   const showRsi = enabledIndicators.includes("rsi");
   const showMacd = enabledIndicators.includes("macd");
 
@@ -90,7 +118,7 @@ export default function ChartReveal({
     const container = containerRef.current;
     if (!container) return;
 
-    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const isLight = getTheme() === "light";
     const gridColor = isLight ? "#94a3b820" : "#1e293b30";
     const borderColor = isLight ? "#cbd5e1" : "#1e293b";
     const textColor = isLight ? "#64748b" : "#64748b";
@@ -146,26 +174,12 @@ export default function ChartReveal({
 
     series.setData(visibleCandles.map(candleToLW));
 
-    // Add vertical marker at the decision point (last visible candle)
-    if (visibleCandles.length > 0) {
-      const lastVisible = visibleCandles[visibleCandles.length - 1];
-      series.setMarkers([
-        {
-          time: lastVisible.time as Time,
-          position: "aboveBar",
-          color: "#fbbf24",
-          shape: "arrowDown",
-          text: "Decision",
-        },
-      ]);
-    }
-
     // Show the visible candles and leave room for all the hidden ones, so the
     // reveal fills the empty space and the last candle is never off screen
     const showWholeWindow = (target: IChartApi) =>
       target.timeScale().setVisibleLogicalRange({
         from: -1,
-        to: visibleCandles.length + hiddenCandles.length + 1,
+        to: visibleCandles.length + hiddenCandles.length + 2,
       });
     showWholeWindow(chart);
 
@@ -322,6 +336,7 @@ export default function ChartReveal({
           textColor,
           fontFamily: "Inter, system-ui, sans-serif",
           fontSize: 10,
+          attributionLogo: false, // the price chart carries it
         },
         grid: {
           vertLines: { color: isLight ? "#94a3b815" : "#1e293b20" },
@@ -372,6 +387,7 @@ export default function ChartReveal({
           textColor,
           fontFamily: "Inter, system-ui, sans-serif",
           fontSize: 10,
+          attributionLogo: false, // the price chart carries it
         },
         grid: {
           vertLines: { color: isLight ? "#94a3b815" : "#1e293b20" },
@@ -477,17 +493,39 @@ export default function ChartReveal({
     if (!series || entryPrice === undefined) return;
     const line: IPriceLine = series.createPriceLine({
       price: entryPrice,
-      color: "#fbbf24",
+      color: MARKER_COLORS[getTheme()].entry,
       lineWidth: 2,
       lineStyle: 2,
       axisLabelVisible: true,
-      title: "▶ ENTRY",
+      title: "", // the marker on the entry candle names it
     });
     return () => {
       // The series is gone if the chart was rebuilt or unmounted
       if (seriesRef.current === series) series.removePriceLine(line);
     };
   }, [entryPrice, visibleCandles, hiddenCandles, enabledIndicators, visibleIndicatorData]);
+
+  // Label the last candle before the decision, and the review points afterwards
+  useEffect(() => {
+    const last = visibleCandles[visibleCandles.length - 1];
+    if (!seriesRef.current || !last) return;
+    const markers: ChartMarker[] = [
+      { time: last.time, text: entryPrice === undefined ? "You are here" : "Entry", kind: "entry", above: true },
+      ...(reviewMarkers ?? []),
+    ];
+    const colors = MARKER_COLORS[getTheme()];
+    seriesRef.current.setMarkers(
+      markers
+        .sort((a, b) => a.time - b.time)
+        .map(({ time, text, kind, above }) => ({
+          time: time as Time,
+          text,
+          color: colors[kind],
+          position: above ? "aboveBar" : "belowBar",
+          shape: above ? "arrowDown" : "arrowUp",
+        })),
+    );
+  }, [reviewMarkers, entryPrice, visibleCandles, hiddenCandles, enabledIndicators, visibleIndicatorData]);
 
   // Kept in a ref so that a new callback never restarts a running reveal
   const onRevealCompleteRef = useRef(onRevealComplete);
@@ -611,15 +649,17 @@ export default function ChartReveal({
     };
   }, [revealing, hiddenCandles, revealSpeed, revealCandle]);
 
+  // On a small screen RSI and MACD give way before the price chart gets too low
+  const paneClass = cn(
+    "w-full border-t border-border/30",
+    showRsi && showMacd ? "[@container(max-height:20rem)]:hidden" : "[@container(max-height:14rem)]:hidden",
+  );
+
   return (
-    <div className="relative flex h-full w-full flex-col">
-      <div
-        ref={containerRef}
-        className="w-full flex-1"
-        style={{ minHeight: showRsi || showMacd ? 200 : 300 }}
-      />
+    <div className="relative flex h-full w-full flex-col [container-type:size]">
+      <div ref={containerRef} className="min-h-0 w-full flex-1" />
       {showRsi && (
-        <div className="w-full border-t border-border/30">
+        <div className={paneClass}>
           <div className="flex items-center gap-1 px-2 pt-1">
             <div className="h-2 w-2 rounded-full bg-[#818cf8]" />
             <span className="text-[9px] font-bold text-text-muted">RSI</span>
@@ -628,7 +668,7 @@ export default function ChartReveal({
         </div>
       )}
       {showMacd && (
-        <div className="w-full border-t border-border/30">
+        <div className={paneClass}>
           <div className="flex items-center gap-1 px-2 pt-1">
             <div className="h-2 w-2 rounded-full bg-[#22d3ee]" />
             <span className="text-[9px] font-bold text-text-muted">MACD</span>
@@ -639,9 +679,10 @@ export default function ChartReveal({
       {revealing && hiddenCandles.length > 0 && (
         <>
           <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2">
-            {currentPrice !== null && entryPrice && (() => {
-              const pnlPct = ((currentPrice - entryPrice) / entryPrice) * 100;
-              const isUp = currentPrice >= entryPrice;
+            {currentPrice !== null && entryPrice && direction && (() => {
+              // How the trade is doing: a falling price is good news for a short
+              const gain = getReturn(currentPrice, { entryPrice, direction, leverage });
+              const isUp = gain >= 0;
               return (
                 <div className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 backdrop-blur-md border ${
                   isUp ? "bg-profit/15 border-profit/30" : "bg-loss/15 border-loss/30"
@@ -650,7 +691,7 @@ export default function ChartReveal({
                     ${formatPrice(currentPrice)}
                   </span>
                   <span className={`text-[10px] font-bold tabular-nums ${isUp ? "text-profit/70" : "text-loss/70"}`}>
-                    {isUp ? "+" : ""}{pnlPct.toFixed(2)}%
+                    {formatPercent(gain)}
                   </span>
                 </div>
               );

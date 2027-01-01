@@ -14,7 +14,7 @@ export default function Error({
   }, [error]);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-6 pb-16 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-6 pb-safe-16 text-center">
       <div className="mb-6 flex items-end gap-1 opacity-30">
         <div className="w-3 h-12 bg-loss rounded-sm animate-pulse" />
         <div className="w-3 h-6 bg-loss rounded-sm animate-pulse" style={{ animationDelay: "0.1s" }} />

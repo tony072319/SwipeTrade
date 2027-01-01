@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect } from "react";
+import { useCanvasColors } from "@/hooks/useCanvasColors";
 import { useQuotes } from "@/hooks/useQuotes";
 import { cn, formatPrice } from "@/lib/utils";
 
@@ -9,6 +10,7 @@ const WATCHLIST_SIZE = 8;
 function MiniSparkline({ data }: { data: number[] }) {
   const isUp = data[data.length - 1] >= data[0];
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const colors = useCanvasColors();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -24,7 +26,7 @@ function MiniSparkline({ data }: { data: number[] }) {
 
     ctx.clearRect(0, 0, w, h);
     ctx.beginPath();
-    ctx.strokeStyle = isUp ? "#00dc82" : "#ff4757";
+    ctx.strokeStyle = isUp ? colors.profit : colors.loss;
     ctx.lineWidth = 1.5;
 
     data.forEach((val, i) => {
@@ -35,7 +37,7 @@ function MiniSparkline({ data }: { data: number[] }) {
     });
 
     ctx.stroke();
-  }, [data, isUp]);
+  }, [data, isUp, colors]);
 
   return <canvas ref={canvasRef} width={60} height={24} className="opacity-80" />;
 }
@@ -48,7 +50,7 @@ export default function Watchlist() {
   return (
     <div className="border-t border-border px-6 py-8">
       <h2 className="text-center text-lg font-bold mb-1">Market Watch</h2>
-      <p className="text-center text-[10px] text-text-muted mb-4">Popular assets you can trade</p>
+      <p className="text-center text-[10px] text-text-muted mb-4">Popular assets you can trade: 20-day trend and daily change</p>
 
       <div className="max-w-sm mx-auto space-y-1">
         {!assets && Array.from({ length: WATCHLIST_SIZE }, (_, i) => (

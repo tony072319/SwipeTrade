@@ -30,7 +30,7 @@ export default function WeeklySummary({ trades }: WeeklySummaryProps) {
       const dayStr = date.toISOString().split("T")[0];
       const shortDay = i === 0 ? "Today" : i === 1 ? "Yesterday" : dayNames[date.getDay()];
 
-      const dayTrades = trades.filter((t) => t.createdAt.startsWith(dayStr));
+      const dayTrades = trades.filter((t) => new Date(t.createdAt).toDateString() === date.toDateString());
       const wins = dayTrades.filter((t) => t.pnl > 0).length;
       const pnl = dayTrades.reduce((s, t) => s + t.pnl, 0);
 
@@ -70,16 +70,14 @@ export default function WeeklySummary({ trades }: WeeklySummaryProps) {
           {weekStats.days.map((day) => {
             const height = day.pnl === 0 ? 2 : Math.max(4, (Math.abs(day.pnl) / weekStats.maxPnl) * 100);
             return (
-              <div key={day.day} className="flex-1 flex flex-col items-center gap-0.5">
-                <div className="w-full flex items-end justify-center" style={{ height: "100%" }}>
-                  <div
-                    className={cn(
-                      "w-full max-w-[1.2rem] rounded-t-sm transition-all",
-                      day.pnl > 0 ? "bg-profit" : day.pnl < 0 ? "bg-loss" : "bg-border",
-                    )}
-                    style={{ height: `${height}%`, minHeight: "2px" }}
-                  />
-                </div>
+              <div key={day.day} className="flex h-full flex-1 items-end justify-center">
+                <div
+                  className={cn(
+                    "w-full max-w-[1.2rem] rounded-t-sm transition-all",
+                    day.pnl > 0 ? "bg-profit" : day.pnl < 0 ? "bg-loss" : "bg-border",
+                  )}
+                  style={{ height: `${height}%`, minHeight: "2px" }}
+                />
               </div>
             );
           })}
@@ -95,9 +93,9 @@ export default function WeeklySummary({ trades }: WeeklySummaryProps) {
                   "text-[8px] font-bold tabular-nums",
                   day.pnl >= 0 ? "text-profit" : "text-loss",
                 )}>
-                  {day.pnl >= 0 ? "+" : ""}{day.pnl >= 1000 || day.pnl <= -1000
-                    ? `$${(day.pnl / 1000).toFixed(1)}k`
-                    : `$${Math.round(day.pnl)}`}
+                  {day.pnl >= 0 ? "+" : "-"}${Math.abs(day.pnl) >= 1000
+                    ? `${(Math.abs(day.pnl) / 1000).toFixed(1)}k`
+                    : Math.round(Math.abs(day.pnl))}
                 </p>
               )}
             </div>

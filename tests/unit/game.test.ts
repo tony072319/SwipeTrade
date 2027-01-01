@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateTrade } from "@/lib/game/engine";
+import { calculateTrade, getReturn } from "@/lib/game/engine";
 import { getDailyRound } from "@/lib/game/daily";
 import { formatPrice } from "@/lib/utils";
 
@@ -14,6 +14,17 @@ describe("calculateTrade", () => {
   it("never loses more than the bet", () => {
     const result = calculateTrade({ ...base, exitPrice: 50, direction: "long", leverage: 10 });
     expect(result).toMatchObject({ pnl: -1000, pnlPercent: -1 });
+  });
+
+  it("is zero, never minus zero, when the price ends where it began", () => {
+    expect(calculateTrade({ ...base, exitPrice: 100, direction: "short", leverage: 1 }).pnl).toBe(0);
+  });
+});
+
+describe("getReturn", () => {
+  it("is a gain for a short when the price falls", () => {
+    expect(getReturn(98, { entryPrice: 100, direction: "short", leverage: 5 })).toBeCloseTo(0.1);
+    expect(getReturn(102, { entryPrice: 100, direction: "short", leverage: 5 })).toBeCloseTo(-0.1);
   });
 });
 

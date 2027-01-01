@@ -30,7 +30,6 @@ interface DailyStore {
 
   startDaily: (date: string) => void;
   recordDailyTrade: (trade: DailyResult["trades"][0]) => void;
-  completeDaily: () => void;
   getTodayResult: () => DailyResult | null;
   isCompletedToday: (date: string) => boolean;
 }
@@ -62,28 +61,32 @@ export const useDailyStore = create<DailyStore>()(
       },
 
       recordDailyTrade: (trade) => {
-        set((state) => ({
-          trades: [...state.trades, trade],
-          currentIndex: state.currentIndex + 1,
-          totalPnl: Math.round((state.totalPnl + trade.pnl) * 100) / 100,
-          tradesWon: state.tradesWon + (trade.isWin ? 1 : 0),
-        }));
-      },
+        set((state) => {
+          const trades = [...state.trades, trade];
+          const totals = {
+            trades,
+            currentIndex: state.currentIndex + 1,
+            totalPnl: Math.round((state.totalPnl + trade.pnl) * 100) / 100,
+            tradesWon: state.tradesWon + (trade.isWin ? 1 : 0),
+          };
+          if (totals.currentIndex < DAILY_CHALLENGE_COUNT) return totals;
 
-      completeDaily: () => {
-        const state = get();
-        const result: DailyResult = {
-          date: state.currentDate || getDailyDate(),
-          totalPnl: state.totalPnl,
-          tradesWon: state.tradesWon,
-          totalTrades: state.trades.length,
-          completed: true,
-          trades: state.trades,
-        };
-        set((s) => ({
-          completed: true,
-          pastResults: [result, ...s.pastResults].slice(0, 30), // keep 30 days
-        }));
+          // The last trade completes the day, even if the player leaves before
+          // seeing the summary
+          const result: DailyResult = {
+            date: state.currentDate || getDailyDate(),
+            totalPnl: totals.totalPnl,
+            tradesWon: totals.tradesWon,
+            totalTrades: trades.length,
+            completed: true,
+            trades,
+          };
+          return {
+            ...totals,
+            completed: true,
+            pastResults: [result, ...state.pastResults].slice(0, 100), // keep 100 days
+          };
+        });
       },
 
       getTodayResult: () => {

@@ -48,14 +48,14 @@ export default function ProfilePage() {
 
   if (!hydrated) {
     return (
-      <main className="flex min-h-dvh items-center justify-center pb-16">
+      <main className="flex min-h-dvh items-center justify-center pb-safe-16">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-text-primary" />
       </main>
     );
   }
 
   return (
-    <main className="min-h-dvh pb-20">
+    <main className="min-h-dvh pb-safe-20">
       {/* Header */}
       <div className="border-b border-border px-4 py-4">
         <h1 className="text-xl font-bold">Profile</h1>

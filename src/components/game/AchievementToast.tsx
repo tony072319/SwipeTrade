@@ -11,22 +11,25 @@ export default function AchievementToast() {
   const [animating, setAnimating] = useState(false);
 
   useEffect(() => {
-    if (newlyUnlocked.length > 0 && !visible) {
-      const id = newlyUnlocked[0];
-      setVisible(id);
-      setAnimating(true);
+    if (visible || newlyUnlocked.length === 0) return;
+    setVisible(newlyUnlocked[0]);
+    setAnimating(true);
+  }, [newlyUnlocked, visible]);
 
-      const timer = setTimeout(() => {
-        setAnimating(false);
-        setTimeout(() => {
-          dismissNew(id);
-          setVisible(null);
-        }, 300);
-      }, 3500);
-
-      return () => clearTimeout(timer);
-    }
-  }, [newlyUnlocked, visible, dismissNew]);
+  // Separate from the effect above, which runs again as soon as the toast shows
+  // and would cancel these timers
+  useEffect(() => {
+    if (!visible) return;
+    const hide = setTimeout(() => setAnimating(false), 3500);
+    const remove = setTimeout(() => {
+      dismissNew(visible);
+      setVisible(null);
+    }, 3800);
+    return () => {
+      clearTimeout(hide);
+      clearTimeout(remove);
+    };
+  }, [visible, dismissNew]);
 
   if (!visible) return null;
 
@@ -36,14 +39,14 @@ export default function AchievementToast() {
   return (
     <div
       className={cn(
-        "fixed top-4 left-1/2 z-[100] -translate-x-1/2 transition-all duration-300",
+        "pointer-events-none fixed top-4 left-1/2 z-[100] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 transition-all duration-300",
         animating ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4",
       )}
     >
       <div
         className={cn(
           "flex items-center gap-3 rounded-2xl border px-4 py-3 shadow-2xl backdrop-blur-xl",
-          "bg-surface-primary/95",
+          "bg-surface-secondary/95",
           TIER_BORDER[achievement.tier],
         )}
       >

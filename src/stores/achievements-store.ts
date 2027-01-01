@@ -33,6 +33,14 @@ export const useAchievementsStore = create<AchievementsStore>()(
 
       dismissAll: () => set({ newlyUnlocked: [] }),
     }),
-    { name: "swipetrade-achievements" },
+    {
+      name: "swipetrade-achievements",
+      // Toasts announce what was unlocked on this visit, so they are not kept
+      partialize: ({ unlocked }) => ({ unlocked }),
+      merge: (saved, current) => ({
+        ...current,
+        unlocked: (saved as Partial<AchievementsStore> | undefined)?.unlocked ?? [],
+      }),
+    },
   ),
 );

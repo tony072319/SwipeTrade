@@ -17,7 +17,7 @@ export default function TradingHours({ trades }: TradingHoursProps) {
     const hours = Array.from({ length: 24 }, () => ({ count: 0, wins: 0, pnl: 0 }));
 
     for (const trade of trades) {
-      const hour = new Date(trade.id).getHours();
+      const hour = new Date(trade.createdAt).getHours();
       hours[hour].count += 1;
       if (trade.pnl > 0) hours[hour].wins += 1;
       hours[hour].pnl += trade.pnl;

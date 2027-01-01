@@ -1,6 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { usePathname } from "next/navigation";
+
+// Where the banner would cover the trade buttons
+const GAME_PAGES = ["/play", "/daily", "/challenges", "/speed"];
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -10,6 +14,7 @@ interface BeforeInstallPromptEvent extends Event {
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     // Check if already dismissed recently
@@ -45,10 +50,10 @@ export default function InstallPrompt() {
     localStorage.setItem("swipetrade-install-dismissed", Date.now().toString());
   }, []);
 
-  if (!deferredPrompt || dismissed) return null;
+  if (!deferredPrompt || dismissed || GAME_PAGES.includes(pathname)) return null;
 
   return (
-    <div className="fixed bottom-16 left-0 right-0 z-40 px-4 pb-2 animate-slide-up">
+    <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-40 px-4 pb-2 animate-slide-up">
       <div className="mx-auto max-w-md rounded-2xl border border-accent/20 bg-surface-secondary/95 p-4 shadow-2xl backdrop-blur-xl">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10">

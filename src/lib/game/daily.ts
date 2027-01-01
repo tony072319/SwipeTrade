@@ -12,6 +12,20 @@ export function getDailyDate(now = new Date()): string {
   return now.toISOString().split("T")[0];
 }
 
+/** Days in a row completed, up to today or yesterday if today is still open. */
+export function getDailyStreak(completedDates: string[], today: string): number {
+  const done = new Set(completedDates);
+  const day = new Date(`${today}T00:00:00Z`);
+  const stepBack = () => day.setUTCDate(day.getUTCDate() - 1);
+  if (!done.has(today)) stepBack();
+  let streak = 0;
+  while (done.has(getDailyDate(day))) {
+    streak++;
+    stepBack();
+  }
+  return streak;
+}
+
 export interface DailyRound {
   symbol: string;
   timeframe: TimeFrame;

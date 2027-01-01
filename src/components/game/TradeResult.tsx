@@ -1,282 +1,165 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import type { Asset } from "@/types/chart";
 import type { TradeResult as TradeResultType } from "@/types/trade";
-import { usePortfolioStore } from "@/stores/portfolio-store";
+import type { TradeRecap } from "@/lib/game/recap";
 import { useSettingsStore } from "@/stores/settings-store";
-import { formatCurrency, formatPercent, formatPrice, cn } from "@/lib/utils";
+import { formatPercent, formatPrice, cn } from "@/lib/utils";
+import { signedCurrency, tradeShareText } from "@/lib/share";
 import { playWinSound, playLossSound, playBigWinSound, playStreakSound } from "@/lib/sounds";
+import ShareButton from "@/components/game/ShareButton";
+
+const STREAK_SOUNDS = [3, 5, 7, 10];
+const BIG_WIN = 0.05;
 
 interface TradeResultProps {
+  asset: Asset;
   result: TradeResultType;
-  balance: number;
+  recap: TradeRecap;
+  /** Wins in a row, for modes that count them */
+  streak?: number;
   onNext: () => void;
-  onReviewChart?: () => void;
+  nextLabel?: string;
+  onRetry?: () => void;
+  /** Off where sharing a trade would give a chart away to others */
+  canShare?: boolean;
 }
 
-function ConfettiParticle({ delay, x }: { delay: number; x: number }) {
-  const colors = ["#00dc82", "#6366f1", "#fbbf24", "#f472b6", "#22d3ee"];
-  const color = colors[Math.floor(Math.random() * colors.length)];
+function formatRange(from: number, to: number): string {
+  const format = (time: number, year: boolean) =>
+    new Date(time * 1000).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: year ? "numeric" : undefined,
+      timeZone: "UTC",
+    });
+  const end = format(to, true);
+  if (format(from, true) === end) return end;
+  const sameYear = new Date(from * 1000).getUTCFullYear() === new Date(to * 1000).getUTCFullYear();
+  return `${format(from, !sameYear)} – ${end}`;
+}
 
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "profit" | "loss" }) {
   return (
-    <div
-      className="absolute top-0 h-2 w-2 rounded-full"
-      style={{
-        left: `${x}%`,
-        backgroundColor: color,
-        animation: `confetti-fall 1.2s ease-out ${delay}s forwards`,
-        opacity: 0.8,
-      }}
-    />
+    <div className="rounded-lg bg-surface-tertiary px-2 py-1.5 text-center">
+      <p className="text-[9px] uppercase text-text-muted">{label}</p>
+      <p className={cn(
+        "text-xs font-bold tabular-nums",
+        tone === "profit" ? "text-profit" : tone === "loss" ? "text-loss" : "text-text-primary",
+      )}>
+        {value}
+      </p>
+    </div>
   );
 }
 
-function getStreakMessage(streak: number): string | null {
-  if (streak >= 10) return "UNSTOPPABLE! 10+ streak!";
-  if (streak >= 7) return "ON FIRE! 7 in a row!";
-  if (streak >= 5) return "HOT STREAK! 5 wins!";
-  if (streak >= 3) return "Nice streak! 3 wins!";
-  return null;
-}
-
+/** Result and review in one. It sits below the chart so that both can be read together. */
 export default function TradeResult({
+  asset,
   result,
-  balance,
+  recap,
+  streak = 0,
   onNext,
-  onReviewChart,
+  nextLabel = "Next Trade",
+  onRetry,
+  canShare = true,
 }: TradeResultProps) {
-  const [animatedPnl, setAnimatedPnl] = useState(0);
-  const priceMove = (result.exitPrice - result.entryPrice) / result.entryPrice;
-  const [visible, setVisible] = useState(false);
-  const currentStreak = usePortfolioStore((s) => s.currentStreak);
   const hapticEnabled = useSettingsStore((s) => s.hapticEnabled);
+  const { isWin, pnlPercent } = result;
+
+  // Sound and haptic feedback, once per result
+  useEffect(() => {
+    if (hapticEnabled && navigator.vibrate) navigator.vibrate(isWin ? [50, 30, 50] : [100]);
+    if (!isWin) playLossSound();
+    else if (pnlPercent > BIG_WIN) playBigWinSound();
+    else playWinSound();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result]);
 
   useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 50);
-    // Haptic + sound feedback on result
-    if (hapticEnabled && navigator.vibrate) {
-      navigator.vibrate(result.isWin ? [50, 30, 50] : [100]);
-    }
-    if (result.isWin) {
-      // Play different sounds based on win magnitude
-      if (result.pnlPercent > 0.05) playBigWinSound();
-      else playWinSound();
-    } else {
-      playLossSound();
-    }
+    if (!isWin || !STREAK_SOUNDS.includes(streak)) return;
+    const t = setTimeout(playStreakSound, 400);
     return () => clearTimeout(t);
-  }, [result.isWin, hapticEnabled]);
-
-  useEffect(() => {
-    const duration = 500;
-    const steps = 25;
-    const increment = result.pnl / steps;
-    let current = 0;
-    let step = 0;
-
-    const interval = setInterval(() => {
-      step++;
-      current += increment;
-      if (step >= steps) {
-        setAnimatedPnl(result.pnl);
-        clearInterval(interval);
-      } else {
-        setAnimatedPnl(current);
-      }
-    }, duration / steps);
-
-    return () => clearInterval(interval);
-  }, [result.pnl]);
-
-  // Play streak sound for milestone streaks
-  useEffect(() => {
-    if (result.isWin && (currentStreak === 3 || currentStreak === 5 || currentStreak === 7 || currentStreak === 10)) {
-      const t = setTimeout(() => playStreakSound(), 400);
-      return () => clearTimeout(t);
-    }
-  }, [result.isWin, currentStreak]);
-
-  const streakMessage = result.isWin ? getStreakMessage(currentStreak) : null;
-  const showBigConfetti = result.isWin && currentStreak >= 5;
+  }, [isWin, streak]);
 
   return (
-    <div
-      className={cn(
-        "absolute inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-md transition-opacity duration-200",
-        visible ? "opacity-100" : "opacity-0",
-      )}
-    >
-      {/* Confetti for wins */}
-      {result.isWin && visible && (
-        <div className="pointer-events-none absolute inset-x-0 top-1/4 h-20 overflow-hidden">
-          {Array.from({ length: showBigConfetti ? 40 : 20 }).map((_, i) => (
-            <ConfettiParticle
-              key={i}
-              delay={Math.random() * 0.5}
-              x={Math.random() * 100}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Extra confetti burst for big streaks */}
-      {showBigConfetti && visible && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-32 overflow-hidden">
-          {Array.from({ length: 30 }).map((_, i) => (
-            <ConfettiParticle
-              key={`extra-${i}`}
-              delay={Math.random() * 0.8}
-              x={Math.random() * 100}
-            />
-          ))}
-        </div>
-      )}
-
-      <div className={cn(
-        "mx-4 w-full max-w-sm rounded-2xl border-2 bg-surface-secondary p-6 shadow-2xl",
-        visible && "animate-scale-in",
-        result.isWin ? "border-profit/30" : "border-loss/30",
-        result.isWin && "shadow-profit/10",
-      )}>
-        {/* Streak banner */}
-        {streakMessage && (
-          <div className="mb-3 -mx-6 -mt-6 rounded-t-2xl bg-gradient-to-r from-profit/20 via-accent/20 to-profit/20 px-4 py-2.5 text-center">
-            <p className="text-sm font-black text-profit animate-pulse">
-              {currentStreak >= 5 ? "🔥 " : ""}{streakMessage}{currentStreak >= 5 ? " 🔥" : ""}
-            </p>
-          </div>
-        )}
-
-        {/* Order fill header — real brokerage style */}
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "rounded-lg px-3 py-1 text-xs font-black uppercase tracking-wider",
-                result.direction === "long"
-                  ? "bg-profit-bg text-profit"
-                  : "bg-loss-bg text-loss",
-              )}
-            >
-              {result.direction === "long" ? "BUY" : "SELL"}
-            </span>
-            <span className="rounded-lg bg-surface-tertiary px-3 py-1 text-xs font-bold text-text-secondary">
-              {result.leverage}x
-            </span>
-          </div>
-          <span className={cn(
-            "rounded-md px-2 py-0.5 text-[9px] font-bold border",
-            result.isWin ? "bg-profit/10 text-profit border-profit/20" : "bg-loss/10 text-loss border-loss/20",
-          )}>
-            {result.isWin ? "FILLED — PROFIT" : "FILLED — LOSS"}
-          </span>
-        </div>
-
-        {/* P&L display */}
-        <div className="mb-5 text-center">
-          <p
-            className={cn(
-              "text-5xl font-black tabular-nums tracking-tight",
-              result.isWin ? "text-profit" : "text-loss",
-            )}
-          >
-            {result.pnl >= 0 ? "+" : ""}
-            {formatCurrency(animatedPnl)}
+    <section aria-label="Trade result" className="mx-auto w-full max-w-md animate-fade-in space-y-2.5">
+      <div className="flex items-end justify-between">
+        <div>
+          <p className={cn("text-3xl font-black tabular-nums leading-none", isWin ? "text-profit" : "text-loss")}>
+            {signedCurrency(result.pnl)}
           </p>
-          <p
-            className={cn(
-              "mt-1 text-sm font-semibold",
-              result.isWin ? "text-profit/60" : "text-loss/60",
-            )}
-          >
-            {formatPercent(result.pnlPercent)}
+          <p className="mt-1 text-xs text-text-secondary">
+            <b className={isWin ? "text-profit" : "text-loss"}>{formatPercent(pnlPercent)}</b>
+            {" · "}{result.direction === "long" ? "Long" : "Short"} {result.leverage}x
+            {isWin && streak >= 2 && ` · ${streak} wins in a row`}
           </p>
         </div>
-
-        {/* Trade details */}
-        <div className="mb-5 space-y-2 rounded-xl bg-surface/50 p-3">
-          <div className="flex justify-between text-sm">
-            <span className="text-text-muted">Entry</span>
-            <span className="font-mono font-medium text-text-primary">
-              ${formatPrice(result.entryPrice)}
-            </span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-text-muted">Exit</span>
-            <span className="font-mono font-medium text-text-primary">
-              ${formatPrice(result.exitPrice)}
-            </span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-text-muted">Bet</span>
-            <span className="font-mono font-medium text-text-primary">
-              {formatCurrency(result.betAmount)}
-            </span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-text-muted">Price Move</span>
-            <span className={cn(
-              "font-mono font-medium",
-              priceMove >= 0 ? "text-profit" : "text-loss",
-            )}>
-              {formatPercent(priceMove)}
-            </span>
-          </div>
-          <div className="border-t border-border pt-2 flex justify-between text-sm">
-            <span className="text-text-muted">Balance</span>
-            <span className="font-mono font-bold text-text-primary">
-              {formatCurrency(balance)}
-            </span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-text-muted">Filled at</span>
-            <span className="font-mono text-text-muted text-[10px]">
-              {new Date().toLocaleTimeString()}
-            </span>
-          </div>
-        </div>
-
-        {/* Action buttons */}
-        <div className="flex gap-2">
-          <button
-            onClick={() => {
-              const text = `SwipeTrade: ${result.direction.toUpperCase()} ${result.leverage}x → ${result.isWin ? "WIN" : "LOSS"} ${result.pnl >= 0 ? "+" : ""}${formatCurrency(result.pnl)} (${formatPercent(result.pnlPercent)})`;
-              if (navigator.share) {
-                navigator.share({ text }).catch(() => {});
-              } else {
-                navigator.clipboard.writeText(text).catch(() => {});
-              }
-            }}
-            className="rounded-xl border border-border bg-surface-tertiary py-3.5 px-4 text-sm font-bold text-text-secondary transition-all hover:bg-surface-tertiary/80"
-            title="Share result"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="18" cy="5" r="3" />
-              <circle cx="6" cy="12" r="3" />
-              <circle cx="18" cy="19" r="3" />
-              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-            </svg>
-          </button>
-          {onReviewChart && (
-            <button
-              onClick={onReviewChart}
-              className="rounded-xl border border-border bg-surface-tertiary py-3.5 px-4 text-sm font-bold text-text-secondary transition-all hover:bg-surface-tertiary/80"
-              title="Review chart"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-              </svg>
-            </button>
-          )}
-          <button
-            onClick={onNext}
-            className="flex-1 rounded-xl bg-accent py-3.5 text-sm font-bold text-white transition-all hover:bg-accent/90 active:scale-[0.98]"
-          >
-            Next Trade
-          </button>
+        <div className="text-right text-xs text-text-secondary">
+          <p className="tabular-nums">${formatPrice(result.entryPrice)} → ${formatPrice(result.exitPrice)}</p>
+          <p className="mt-1 text-text-muted">{formatRange(recap.from, recap.to)}</p>
         </div>
       </div>
-    </div>
+
+      <p className="text-sm font-medium text-text-primary">{recap.takeaway}</p>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        <Stat
+          label="Best point"
+          value={formatPercent(recap.best.pnlPercent)}
+          tone={recap.best.pnlPercent > 0 ? "profit" : "loss"}
+        />
+        <Stat
+          label="Worst point"
+          value={formatPercent(recap.worst.pnlPercent)}
+          tone={recap.worst.pnlPercent < 0 ? "loss" : "profit"}
+        />
+        <Stat label="Trend before" value={{ up: "Up", down: "Down", sideways: "Sideways" }[recap.trend]} />
+      </div>
+
+      {recap.signals.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Patterns before you traded">
+          {recap.signals.map((s) => (
+            <li
+              key={s.name}
+              className="rounded-md border border-border bg-surface-tertiary px-2 py-0.5 text-[10px] text-text-secondary"
+            >
+              {s.name}
+              {s.worked !== null && (
+                <b className={cn("ml-1", s.worked ? "text-profit" : "text-loss")}>
+                  {s.worked ? "worked" : "failed"}
+                </b>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex gap-2">
+        {canShare && (
+          <ShareButton
+            getText={() => tradeShareText(asset.symbol, result, window.location.origin)}
+            className="min-w-24 rounded-xl border border-border bg-surface-tertiary px-4 py-3 text-sm font-bold text-text-secondary transition-all hover:bg-surface-tertiary/80"
+          >
+            Share
+          </ShareButton>
+        )}
+        {onRetry && (
+          <button
+            onClick={onRetry}
+            className="rounded-xl border border-accent/20 bg-accent/10 px-4 py-3 text-sm font-bold text-accent transition-all hover:bg-accent/20 active:scale-[0.98]"
+          >
+            Retry
+          </button>
+        )}
+        <button
+          onClick={onNext}
+          className="flex-1 rounded-xl bg-accent py-3 text-sm font-bold text-white transition-all hover:bg-accent/90 active:scale-[0.98]"
+        >
+          {nextLabel}
+        </button>
+      </div>
+    </section>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePortfolioStore } from "@/stores/portfolio-store";
+import { useEscape } from "@/hooks/useEscape";
 import { useHydration } from "@/hooks/useHydration";
 import { formatCurrency, cn } from "@/lib/utils";
 
@@ -77,12 +78,17 @@ export default function SessionSummary() {
     }
   }, [hydrated, balance, totalTrades, winningTrades, totalPnl]);
 
+  useEscape(() => setSummary(null), summary !== null);
+
   if (!summary) return null;
 
   const winRate = summary.trades > 0 ? summary.wins / summary.trades : 0;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Last session recap"
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 backdrop-blur-md animate-fade-in"
       onClick={() => setSummary(null)}
     >

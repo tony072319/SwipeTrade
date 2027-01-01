@@ -26,15 +26,18 @@ export default function PortfolioMilestone() {
 
     const seen: number[] = JSON.parse(localStorage.getItem(MILESTONE_KEY) || "[]");
 
-    for (const m of MILESTONES) {
-      if (balance >= m.amount && !seen.includes(m.amount)) {
-        setMilestone(m);
-        localStorage.setItem(MILESTONE_KEY, JSON.stringify([...seen, m.amount]));
-        const timer = setTimeout(() => setMilestone(null), 4000);
-        return () => clearTimeout(timer);
-      }
-    }
+    const reached = MILESTONES.find((m) => balance >= m.amount && !seen.includes(m.amount));
+    if (!reached) return;
+    setMilestone(reached);
+    localStorage.setItem(MILESTONE_KEY, JSON.stringify([...seen, reached.amount]));
   }, [hydrated, balance]);
+
+  // Separate, so that a change of balance does not cancel the timer
+  useEffect(() => {
+    if (!milestone) return;
+    const timer = setTimeout(() => setMilestone(null), 4000);
+    return () => clearTimeout(timer);
+  }, [milestone]);
 
   if (!milestone) return null;
 

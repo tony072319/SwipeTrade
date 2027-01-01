@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useEscape } from "@/hooks/useEscape";
 import { cn } from "@/lib/utils";
 
 const SHORTCUTS = [
   { keys: ["→", "L"], desc: "Go Long" },
   { keys: ["←", "S"], desc: "Go Short" },
-  { keys: ["Space", "Enter"], desc: "Next Trade (result screen)" },
+  { keys: ["Space", "Enter"], desc: "Next Trade" },
   { keys: ["?"], desc: "Toggle keyboard help" },
 ];
 
@@ -20,16 +21,20 @@ export default function KeyboardHelp() {
         e.preventDefault();
         setOpen((o) => !o);
       }
-      if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
+  useEscape(() => setOpen(false), open);
+
   if (!open) return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Keyboard shortcuts"
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-md animate-fade-in"
       onClick={() => setOpen(false)}
     >

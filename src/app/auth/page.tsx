@@ -18,14 +18,14 @@ export default function AuthPage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-dvh items-center justify-center pb-16">
+      <main className="flex min-h-dvh items-center justify-center pb-safe-16">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-text-primary" />
       </main>
     );
   }
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-6 pb-16">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-6 pb-safe-16">
       <div className="w-full max-w-sm text-center">
         <h1 className="text-3xl font-bold">SwipeTrade</h1>
         <p className="mt-2 text-sm text-text-secondary">

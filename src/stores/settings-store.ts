@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { BET_FRACTION, DEFAULT_LEVERAGE } from "@/lib/game/constants";
 import type { Asset, TimeFrame } from "@/types/chart";
 
 export type IndicatorId = "volume" | "ema9" | "ema21" | "sma50" | "sma200" | "vwap" | "rsi" | "macd" | "bollinger";
@@ -36,6 +37,7 @@ interface SettingsStore {
   difficulty: Difficulty;
   hapticEnabled: boolean;
   betFraction: number;
+  leverage: number;
   recentAssets: string[]; // symbol list, most recent first
   favoriteAssets: string[]; // symbol list
 
@@ -49,6 +51,7 @@ interface SettingsStore {
   setHapticEnabled: (enabled: boolean) => void;
   setDifficulty: (d: Difficulty) => void;
   setBetFraction: (f: number) => void;
+  setLeverage: (leverage: number) => void;
   addRecentAsset: (symbol: string) => void;
   toggleFavorite: (symbol: string) => void;
 }
@@ -65,7 +68,8 @@ export const useSettingsStore = create<SettingsStore>()(
       hapticEnabled: true,
       accentColor: "indigo",
       difficulty: "normal",
-      betFraction: 0.1,
+      betFraction: BET_FRACTION,
+      leverage: DEFAULT_LEVERAGE,
       recentAssets: [],
       favoriteAssets: [],
 
@@ -84,6 +88,7 @@ export const useSettingsStore = create<SettingsStore>()(
       setAccentColor: (color) => set({ accentColor: color }),
       setDifficulty: (d) => set({ difficulty: d }),
       setBetFraction: (f) => set({ betFraction: f }),
+      setLeverage: (leverage) => set({ leverage }),
       addRecentAsset: (symbol) =>
         set((state) => ({
           recentAssets: [symbol, ...state.recentAssets.filter((s) => s !== symbol)].slice(0, 5),

@@ -1,6 +1,7 @@
 "use client";
 
 import { usePortfolioStore } from "@/stores/portfolio-store";
+import { useEscape } from "@/hooks/useEscape";
 import { useHydration } from "@/hooks/useHydration";
 import { formatCurrency, cn } from "@/lib/utils";
 
@@ -14,6 +15,8 @@ export default function QuickStats({ open, onClose }: QuickStatsProps) {
   const { balance, totalTrades, winningTrades, totalPnl, currentStreak, bestStreak, bestTrade, trades } =
     usePortfolioStore();
 
+  useEscape(onClose, open);
+
   if (!hydrated || totalTrades < 1 || !open) return null;
 
   const winRate = totalTrades > 0 ? winningTrades / totalTrades : 0;
@@ -25,6 +28,9 @@ export default function QuickStats({ open, onClose }: QuickStatsProps) {
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Quick stats"
       className="fixed inset-0 z-50 flex items-start justify-center pt-16 bg-black/40 backdrop-blur-sm animate-fade-in"
       onClick={onClose}
     >
@@ -32,7 +38,7 @@ export default function QuickStats({ open, onClose }: QuickStatsProps) {
         className="mx-4 w-full max-w-sm rounded-2xl border border-border bg-surface-secondary p-5 shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-sm font-bold mb-3">Session Overview</h2>
+        <h2 className="text-sm font-bold mb-3">Quick Stats</h2>
 
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg bg-surface-tertiary p-2.5">

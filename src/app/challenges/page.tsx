@@ -2,13 +2,17 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { useChart } from "@/hooks/useChart";
-import { useGameStore } from "@/stores/game-store";
+import { useGame } from "@/stores/game-store";
 import { useHydration } from "@/hooks/useHydration";
+import { useGameKeys } from "@/hooks/useGameKeys";
+import { useRecap } from "@/hooks/useRecap";
 import { calculateTrade } from "@/lib/game/engine";
+import { signedCurrency } from "@/lib/share";
 import { formatCurrency, cn } from "@/lib/utils";
 import ChartError from "@/components/chart/ChartError";
 import ChartReveal from "@/components/chart/ChartReveal";
 import ChartOverlay from "@/components/chart/ChartOverlay";
+import DirectionButtons from "@/components/game/DirectionButtons";
 import SwipeHandler from "@/components/game/SwipeHandler";
 import TradeResult from "@/components/game/TradeResult";
 import type { Direction } from "@/types/trade";
@@ -60,7 +64,7 @@ const SCENARIOS: Scenario[] = [
     id: "blue-chip",
     title: "Blue Chip Steady",
     description: "Read a steady stock chart where moves are subtle.",
-    hint: "Subtle clues matter: slight upward drift, increasing candle bodies, volume changes.",
+    hint: "Subtle clues matter: a slight upward drift, or candle bodies that keep growing.",
     difficulty: "beginner",
     asset: "AAPL",
     timeframe: "1D",
@@ -139,7 +143,7 @@ const SCENARIOS: Scenario[] = [
     id: "defi-altcoin",
     title: "DeFi Deep Dive",
     description: "Trade a DeFi protocol token with its own market dynamics.",
-    hint: "Altcoins often follow BTC but with higher beta. Check if BTC is trending first.",
+    hint: "Altcoins often swing harder than BTC. Expect bigger moves, and fast reversals.",
     difficulty: "advanced",
     asset: "AAVE",
     timeframe: "4h",
@@ -167,8 +171,9 @@ export default function ChallengesPage() {
     setRevealing,
     setResult,
     reset,
-  } = useGameStore();
+  } = useGame();
 
+  const { recap, reviewMarkers } = useRecap(chart, result);
   const [activeScenario, setActiveScenario] = useState<Scenario | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [scenarioResults, setScenarioResults] = useState<Record<string, { pnl: number; won: boolean }>>({});
@@ -257,35 +262,15 @@ export default function ChallengesPage() {
     fetchChart(Object.keys(params).length > 0 ? params : undefined);
   }, [activeScenario, reset, fetchChart]);
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
-      if (activeScenario && phase === "viewing") {
-        if (e.key === "ArrowLeft" || e.key.toLowerCase() === "s") {
-          e.preventDefault();
-          handleSwipe("short");
-        } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "l") {
-          e.preventDefault();
-          handleSwipe("long");
-        }
-      } else if (phase === "result") {
-        if (e.key === " " || e.key === "Enter") {
-          e.preventDefault();
-          handleNext();
-        } else if (e.key.toLowerCase() === "r") {
-          e.preventDefault();
-          handleRetry();
-        }
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeScenario, phase, handleSwipe, handleNext, handleRetry]);
+  useGameKeys({
+    onPick: activeScenario && phase === "viewing" ? handleSwipe : undefined,
+    onNext: activeScenario && phase === "result" ? handleNext : undefined,
+    onRetry: activeScenario && phase === "result" ? handleRetry : undefined,
+  });
 
   if (!hydrated) {
     return (
-      <main className="flex min-h-dvh items-center justify-center pb-16">
+      <main className="flex min-h-dvh items-center justify-center pb-safe-16">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-text-muted border-t-accent" />
       </main>
     );
@@ -294,7 +279,7 @@ export default function ChallengesPage() {
   // Active scenario — game view
   if (activeScenario) {
     return (
-      <main className="flex h-dvh flex-col pb-14">
+      <main className="flex h-dvh flex-col pb-safe-14">
         {/* Scenario header */}
         <div className="shrink-0 border-b border-border bg-surface-secondary/50 px-4 py-3">
           <div className="flex items-center justify-between">
@@ -305,7 +290,7 @@ export default function ChallengesPage() {
             <button
               onClick={() => setShowHint(!showHint)}
               className={cn(
-                "rounded-lg px-3 py-1.5 text-[10px] font-bold transition-all",
+                "rounded-lg px-3 py-1.5 text-xs font-bold transition-all",
                 showHint ? "bg-accent text-white" : "bg-surface-tertiary text-text-muted",
               )}
             >
@@ -334,49 +319,29 @@ export default function ChallengesPage() {
               <ChartOverlay
                 asset={chart.asset}
                 timeframe={chart.timeframe}
-                candles={phase === "viewing" ? chart.visibleCandles : undefined}
+                candles={chart.visibleCandles}
               />
 
               <SwipeHandler enabled={phase === "viewing"} onSwipe={handleSwipe}>
-                <div className="h-full px-1 pt-[4.5rem] pb-2">
+                <div className="h-full px-1 pt-12 pb-2">
                   <ChartReveal
                     visibleCandles={chart.visibleCandles}
                     hiddenCandles={chart.hiddenCandles}
                     revealing={phase === "revealing"}
                     onRevealComplete={handleRevealComplete}
-                    entryPrice={
-                      direction
-                        ? chart.visibleCandles[chart.visibleCandles.length - 1].close
-                        : undefined
-                    }
+                    direction={direction}
+                    reviewMarkers={reviewMarkers}
                   />
                 </div>
               </SwipeHandler>
-
-              {phase === "result" && result && (
-                <TradeResult result={result} balance={10000} onNext={handleNext} />
-              )}
             </>
           )}
         </div>
 
-        {/* Bottom controls */}
-        <div className="shrink-0 border-t border-border bg-surface-secondary/30 px-4 py-3">
+        {/* Bottom controls. The minimum height keeps the chart still from loading to reveal */}
+        <div className="flex min-h-20 shrink-0 flex-col justify-center border-t border-border bg-surface-secondary/30 px-4 py-3">
           {phase === "viewing" && (
-            <div className="flex gap-2">
-              <button
-                onClick={() => handleSwipe("short")}
-                className="flex-1 rounded-xl border border-loss/20 bg-loss/10 py-3 text-sm font-black text-loss transition-all hover:bg-loss/20 active:scale-[0.98]"
-              >
-                ← SHORT
-              </button>
-              <button
-                onClick={() => handleSwipe("long")}
-                className="flex-1 rounded-xl border border-profit/20 bg-profit/10 py-3 text-sm font-black text-profit transition-all hover:bg-profit/20 active:scale-[0.98]"
-              >
-                LONG →
-              </button>
-            </div>
+            <DirectionButtons onPick={handleSwipe} />
           )}
 
           {(phase === "swiped" || phase === "revealing") && (
@@ -388,38 +353,34 @@ export default function ChallengesPage() {
             </div>
           )}
 
-          {phase === "result" && (
-            <div className="flex gap-2 py-2">
-              <button
-                onClick={handleRetry}
-                className="flex-1 rounded-xl border border-accent/20 bg-accent/10 py-3 text-sm font-bold text-accent transition-all hover:bg-accent/20 active:scale-[0.98]"
-              >
-                Retry Scenario
-              </button>
-              <button
-                onClick={handleNext}
-                className="flex-1 rounded-xl border border-border bg-surface-tertiary py-3 text-sm font-bold text-text-secondary transition-all hover:bg-surface-secondary active:scale-[0.98]"
-              >
-                Back to List
-              </button>
-            </div>
+          {phase === "result" && result && recap && chart && (
+            <TradeResult
+              asset={chart.asset}
+              result={result}
+              recap={recap}
+              onNext={handleNext}
+              nextLabel="Back to List"
+              onRetry={handleRetry}
+            />
           )}
         </div>
       </main>
     );
   }
 
-  // Gauntlet mode — 5 rounds of increasing difficulty
+  // Gauntlet mode — the first 5 scenarios
   const gauntletScenarios = SCENARIOS.filter((_, i) => i < 5);
   const gauntletCompleted = gauntletScenarios.filter((s) => scenarioResults[s.id]).length;
   const gauntletWins = gauntletScenarios.filter((s) => scenarioResults[s.id]?.won).length;
   const gauntletPnl = gauntletScenarios.reduce((sum, s) => sum + (scenarioResults[s.id]?.pnl ?? 0), 0);
+  // Some may have been played from the list already, in any order
+  const nextRound = gauntletScenarios.findIndex((s) => !scenarioResults[s.id]);
 
   // Scenario selection
   const completedCount = Object.keys(scenarioResults).length;
 
   return (
-    <main className="min-h-dvh pb-20">
+    <main className="min-h-dvh pb-safe-20">
       <div className="border-b border-border px-4 py-4">
         <h1 className="text-xl font-bold">Challenge Scenarios</h1>
         <p className="mt-0.5 text-xs text-text-muted">
@@ -437,7 +398,7 @@ export default function ChallengesPage() {
           </span>
         </div>
         <p className="text-[10px] text-text-muted mb-3">
-          Complete the first 5 scenarios in order. Each gets harder. Can you profit on all 5?
+          Play the first 5 scenarios in order. Can you profit on all 5?
         </p>
         <div className="flex items-center justify-between">
           <div className="flex gap-1.5">
@@ -462,20 +423,20 @@ export default function ChallengesPage() {
             <p className="text-[10px] text-text-muted">{gauntletWins}/{gauntletCompleted} wins</p>
             {gauntletPnl !== 0 && (
               <p className={cn("text-xs font-bold", gauntletPnl >= 0 ? "text-profit" : "text-loss")}>
-                {gauntletPnl >= 0 ? "+" : ""}{formatCurrency(gauntletPnl)}
+                {signedCurrency(gauntletPnl)}
               </p>
             )}
           </div>
         </div>
-        {gauntletCompleted < 5 && (
+        {nextRound >= 0 && (
           <button
-            onClick={() => startScenario(gauntletScenarios[Math.min(gauntletCompleted, 4)])}
+            onClick={() => startScenario(gauntletScenarios[nextRound])}
             className="mt-3 w-full rounded-xl bg-accent py-2.5 text-xs font-bold text-white transition-all hover:bg-accent/90 active:scale-[0.98]"
           >
-            {gauntletCompleted === 0 ? "Start Gauntlet" : `Continue — Round ${gauntletCompleted + 1}/5`}
+            {gauntletCompleted === 0 ? "Start Gauntlet" : `Continue — Round ${nextRound + 1}/5`}
           </button>
         )}
-        {gauntletCompleted === 5 && (
+        {nextRound < 0 && (
           <div className="mt-3 flex items-center gap-2">
             <div className="flex-1 rounded-lg bg-accent/10 border border-accent/20 px-3 py-2 text-center">
               <p className="text-xs font-bold text-accent">
@@ -567,7 +528,7 @@ export default function ChallengesPage() {
                       "text-[10px] font-bold mt-0.5",
                       result.pnl >= 0 ? "text-profit" : "text-loss",
                     )}>
-                      {result.pnl >= 0 ? "+" : ""}{formatCurrency(result.pnl)}
+                      {signedCurrency(result.pnl)}
                     </p>
                   </div>
                 ) : (
