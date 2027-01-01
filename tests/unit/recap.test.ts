@@ -3,7 +3,8 @@ import type { Candle, ChartData } from "@/types/chart";
 import { calculateTrade } from "@/lib/game/engine";
 import { buildRecap } from "@/lib/game/recap";
 import { getDailyStreak } from "@/lib/game/daily";
-import { dailyShareText, signedCurrency } from "@/lib/share";
+import { dailyShareText } from "@/lib/share";
+import { formatPercent, signedCurrency } from "@/lib/utils";
 
 /** One candle per price, each opening at the previous one. */
 function path(prices: number[], start: number): Candle[] {
@@ -47,6 +48,14 @@ describe("buildRecap", () => {
     expect(recap.worst.pnlPercent).toBe(-1);
   });
 
+  it("sees the trend that a person would", () => {
+    // Climbs, but gives back most of every step
+    const climb = Array.from({ length: 15 }, (_, i) => 100 + 0.7 * i + (i % 2 ? 8 : 0));
+    expect(trade(climb, [105], "long").trend).toBe("up");
+    expect(trade([100, 95, 90, 85, 90, 95, 100], [95], "long").trend).toBe("sideways");
+    expect(trade(DOWN, [95], "long").trend).toBe("down");
+  });
+
   it("explains what happened", () => {
     expect(trade(UP, [104, 110], "long").takeaway).toMatch(/almost the whole move/);
     expect(trade(UP, [90, 103], "long").takeaway).toMatch(/down 10.0% along the way/);
@@ -66,6 +75,7 @@ describe("daily", () => {
 
   it("signs amounts, without a negative zero", () => {
     expect([12.5, -12.5, 0, -0.004].map(signedCurrency)).toEqual(["+$12.50", "-$12.50", "+$0.00", "+$0.00"]);
+    expect([0.1234, -0.05, 0, -0.00001].map(formatPercent)).toEqual(["+12.34%", "-5.00%", "+0.00%", "+0.00%"]);
   });
 
   it("shares a result without spoilers", () => {

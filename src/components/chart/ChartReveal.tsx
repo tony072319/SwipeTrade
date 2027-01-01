@@ -121,7 +121,7 @@ export default function ChartReveal({
     const isLight = getTheme() === "light";
     const gridColor = isLight ? "#94a3b820" : "#1e293b30";
     const borderColor = isLight ? "#cbd5e1" : "#1e293b";
-    const textColor = isLight ? "#64748b" : "#64748b";
+    const textColor = CANVAS_COLORS[getTheme()].muted;
     const crosshairColor = isLight ? "#47556940" : "#64748b40";
 
     const chartOptions = {

@@ -6,8 +6,8 @@ import { useGame } from "@/stores/game-store";
 import { useHydration } from "@/hooks/useHydration";
 import { useGameKeys } from "@/hooks/useGameKeys";
 import { calculateTrade } from "@/lib/game/engine";
-import { cn } from "@/lib/utils";
-import { signedCurrency, speedShareText } from "@/lib/share";
+import { signedCurrency, cn } from "@/lib/utils";
+import { speedShareText } from "@/lib/share";
 import ChartError from "@/components/chart/ChartError";
 import ChartReveal from "@/components/chart/ChartReveal";
 import DirectionButtons from "@/components/game/DirectionButtons";
@@ -24,7 +24,7 @@ interface SpeedResult {
   direction: Direction;
   pnl: number;
   asset: string;
-  combo: number;
+  multiplier: number;
 }
 
 export default function SpeedPage() {
@@ -134,14 +134,15 @@ export default function SpeedPage() {
 
     const isWin = tradeResult.pnl > 0;
     const currentCombo = isWin ? combo + 1 : 0;
-    const adjustedPnl = Math.round(tradeResult.pnl * (isWin ? winMultiplier : 1) * 100) / 100;
+    const multiplier = isWin ? winMultiplier : 1;
+    const adjustedPnl = Math.round(tradeResult.pnl * multiplier * 100) / 100;
 
     setResult({ ...tradeResult, pnl: adjustedPnl });
     setCombo(currentCombo);
     if (currentCombo > bestCombo) setBestCombo(currentCombo);
 
     setTotalPnl((p) => Math.round((p + adjustedPnl) * 100) / 100);
-    setTrades((t) => [...t, { direction, pnl: adjustedPnl, asset: chart.asset.symbol, combo: currentCombo }]);
+    setTrades((t) => [...t, { direction, pnl: adjustedPnl, asset: chart.asset.symbol, multiplier }]);
     setRoundCount((c) => c + 1);
   }, [chart, direction, gameState, combo, winMultiplier, bestCombo, setResult]);
 
@@ -202,7 +203,7 @@ export default function SpeedPage() {
               </div>
               <div className="rounded-xl border border-border bg-surface-secondary p-2.5 text-center">
                 <p className="text-[8px] uppercase text-text-muted">Best Combo</p>
-                <p className="text-sm font-black text-accent tabular-nums">{highScore.bestCombo}x</p>
+                <p className="text-sm font-black text-accent tabular-nums">{highScore.bestCombo}</p>
               </div>
               <div className="rounded-xl border border-border bg-surface-secondary p-2.5 text-center">
                 <p className="text-[8px] uppercase text-text-muted">Most Trades</p>
@@ -270,7 +271,7 @@ export default function SpeedPage() {
           </div>
           <div className="rounded-xl border border-border bg-surface-secondary p-3 text-center">
             <p className="text-[9px] uppercase text-text-muted">Best Combo</p>
-            <p className="text-lg font-bold text-accent">{bestCombo}x</p>
+            <p className="text-lg font-bold text-accent">{bestCombo}</p>
           </div>
         </div>
 
@@ -291,12 +292,12 @@ export default function SpeedPage() {
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  {t.combo >= 2 && (
-                    <span className="text-[9px] font-bold text-accent">{t.combo}x</span>
+                  {t.multiplier > 1 && (
+                    <span className="text-[9px] font-bold text-accent">{t.multiplier}x</span>
                   )}
                   <span className={cn(
                     "text-xs font-semibold tabular-nums",
-                    t.pnl >= 0 ? "text-profit" : "text-loss",
+                    t.pnl > 0 ? "text-profit" : "text-loss",
                   )}>
                     {signedCurrency(t.pnl)}
                   </span>
@@ -421,7 +422,7 @@ export default function SpeedPage() {
               </p>
               {combo >= 2 && result.isWin && (
                 <p className="text-sm font-black text-accent mt-1 animate-bounce-in">
-                  COMBO x{combo}!
+                  {combo} in a row!
                 </p>
               )}
             </div>

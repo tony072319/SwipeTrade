@@ -124,7 +124,7 @@ const LESSONS: Lesson[] = [
     category: "psychology",
     content: [
       "Never risk more than you can afford to lose on a single trade.",
-      "In SwipeTrade, each trade bets 10% of your balance unless you change it. In real trading, risking 1-2% is standard.",
+      "In Play, each trade bets 10% of your balance unless you change it. In real trading, risking 1-2% is standard.",
       "Higher leverage amplifies both gains AND losses. Start with 1x until you're consistent.",
       "Winning 6 out of 10 trades with a 2:1 reward-to-risk ratio makes you profitable.",
       "Focus on the process, not the outcome. A good trade can lose, and a bad trade can win.",

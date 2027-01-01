@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePortfolioStore } from "@/stores/portfolio-store";
 import { useEscape } from "@/hooks/useEscape";
 import { useHydration } from "@/hooks/useHydration";
-import { formatCurrency, cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 
 interface SessionData {
   startBalance: number;
@@ -115,7 +115,7 @@ export default function SessionSummary() {
           <div className="col-span-2 rounded-lg bg-surface-tertiary p-3 text-center">
             <p className="text-[9px] uppercase text-text-muted">Session P&L</p>
             <p className={cn("text-2xl font-black tabular-nums", summary.pnl >= 0 ? "text-profit" : "text-loss")}>
-              {summary.pnl >= 0 ? "+" : ""}{formatCurrency(summary.pnl)}
+              {signedCurrency(summary.pnl)}
             </p>
           </div>
         </div>

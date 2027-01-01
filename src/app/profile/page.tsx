@@ -24,7 +24,7 @@ import AssetBreakdown from "@/components/portfolio/AssetBreakdown";
 import TimeframeBreakdown from "@/components/portfolio/TimeframeBreakdown";
 import SignInButton from "@/components/auth/SignInButton";
 import { useSettingsStore, ACCENT_COLORS, DIFFICULTY_CONFIG, type AccentColor, type Difficulty } from "@/stores/settings-store";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, signedCurrency, cn } from "@/lib/utils";
 import { useDailyPlayStreak } from "@/hooks/useDailyPlayStreak";
 
 export default function ProfilePage() {
@@ -107,8 +107,7 @@ export default function ProfilePage() {
                 totalPnl >= 0 ? "text-profit" : "text-loss",
               )}
             >
-              {totalPnl >= 0 ? "+" : ""}
-              {formatCurrency(totalPnl)} all time
+              {signedCurrency(totalPnl)} all time
             </p>
           </div>
           {trades.length >= 2 && (
@@ -191,7 +190,7 @@ export default function ProfilePage() {
         />
         <StatCard
           label="Avg Trade"
-          value={totalTrades > 0 ? `${totalPnl / totalTrades >= 0 ? "+" : ""}${formatCurrency(totalPnl / totalTrades)}` : "-"}
+          value={totalTrades > 0 ? signedCurrency(totalPnl / totalTrades) : "-"}
           color={totalTrades > 0 ? (totalPnl >= 0 ? "profit" : "loss") : undefined}
         />
         <StatCard

@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import type { Trade } from "@/types/trade";
 import { useNotesStore } from "@/stores/notes-store";
-import { formatCurrency, cn, formatPrice } from "@/lib/utils";
+import { formatCurrency, signedCurrency, cn, formatPrice } from "@/lib/utils";
 
 interface TradeHistoryProps {
   trades: Trade[];
@@ -66,7 +66,7 @@ function TradeDetailRow({ trade }: { trade: Trade }) {
           </div>
           <div>
             <p className="text-[8px] uppercase text-text-muted">Return</p>
-            <p className={cn("text-xs font-bold tabular-nums", trade.pnl >= 0 ? "text-profit" : "text-loss")}>
+            <p className={cn("text-xs font-bold tabular-nums", trade.pnl > 0 ? "text-profit" : "text-loss")}>
               {trade.pnl >= 0 ? "+" : ""}{((trade.pnl / trade.betAmount) * 100).toFixed(1)}%
             </p>
           </div>
@@ -280,11 +280,10 @@ export default function TradeHistory({ trades }: TradeHistoryProps) {
                     <span
                       className={cn(
                         "text-sm font-semibold tabular-nums",
-                        trade.pnl >= 0 ? "text-profit" : "text-loss",
+                        trade.pnl > 0 ? "text-profit" : "text-loss",
                       )}
                     >
-                      {trade.pnl >= 0 ? "+" : ""}
-                      {formatCurrency(trade.pnl)}
+                      {signedCurrency(trade.pnl)}
                     </span>
                     <p className="text-[9px] text-text-muted tabular-nums">
                       {trade.pnl >= 0 ? "+" : ""}{((trade.pnl / trade.betAmount) * 100).toFixed(1)}%

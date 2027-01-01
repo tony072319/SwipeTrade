@@ -14,9 +14,15 @@ export function formatCurrency(value: number): string {
   }).format(value);
 }
 
+// Both round first, so that next to nothing is never "-$0.00" or "-0.00%"
+export function signedCurrency(value: number): string {
+  const cents = Math.round(value * 100) / 100 || 0;
+  return `${cents >= 0 ? "+" : ""}${formatCurrency(cents)}`;
+}
+
 export function formatPercent(value: number): string {
-  const sign = value >= 0 ? "+" : "";
-  return `${sign}${(value * 100).toFixed(2)}%`;
+  const percent = Math.round(value * 10000) / 100 || 0;
+  return `${percent >= 0 ? "+" : ""}${percent.toFixed(2)}%`;
 }
 
 export function formatCompactNumber(value: number): string {

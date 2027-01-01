@@ -2,8 +2,7 @@
 
 import { useMemo } from "react";
 import type { Trade } from "@/types/trade";
-import { signedCurrency } from "@/lib/share";
-import { cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 
 interface TradeCalendarProps {
   trades: Trade[];

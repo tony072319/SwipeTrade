@@ -21,7 +21,7 @@ export function calculateTrade(params: CalculateTradeParams): TradeResult {
   const { direction, leverage, entryPrice, exitPrice, betAmount } = params;
 
   const pnlPercent = getReturn(exitPrice, params);
-  const pnl = betAmount * pnlPercent;
+  const pnl = Math.round(betAmount * pnlPercent * 100) / 100 || 0; // "|| 0" turns -0 into 0
 
   return {
     direction,
@@ -29,7 +29,7 @@ export function calculateTrade(params: CalculateTradeParams): TradeResult {
     entryPrice,
     exitPrice,
     betAmount,
-    pnl: Math.round(pnl * 100) / 100 || 0, // "|| 0" turns -0 into 0
+    pnl,
     pnlPercent,
     isWin: pnl > 0,
   };

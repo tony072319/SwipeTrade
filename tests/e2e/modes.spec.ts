@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 const HOUR = 3600;
@@ -226,6 +227,12 @@ test("profile works with a long trade history", async ({ page }) => {
   await expect(page.getByTitle(/: [1-9]\d* trades/).first()).toBeVisible();
   // Newest trade (a loss) last
   await expect(page.getByTitle("Trade 30: -$10.00")).toBeVisible();
+  await page.getByRole("button", { name: "Let's Go!" }).click(); // what's new
+  // The comma in "1/1/2027, 9:30:00 AM" must not start a new column
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
+  const rows = (await readFile(await file.path(), "utf8")).split("\n").map((row) => row.match(/"[^"]*"|[^,]+/g)!);
+  expect(rows).toHaveLength(31);
+  for (const row of rows) expect(row).toHaveLength(9);
   expect(errors).toEqual([]);
 });
 
@@ -391,22 +398,25 @@ test("the install banner stays off the trade buttons, and shows after the game",
   await expect(page.getByText("Install SwipeTrade")).toBeVisible();
 });
 
-test("play: tapping the balance before the first trade does not open the stats after it", async ({ page }) => {
+test("play: the balance opens the stats, once there are any", async ({ page }) => {
   await mockMarket(page);
   await page.goto("/play");
-  await page.getByTitle("View quick stats").click();
+  await expect(long(page)).toBeVisible();
+  const balance = page.getByRole("button", { name: /^\$1\d,\d{3}\.\d{2}/ });
+  await expect(balance).toBeDisabled();
   await long(page).click();
   await skip(page).click();
   await expect(next(page)).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await page.getByTitle("View quick stats").click();
+  await balance.click();
   await expect(page.getByRole("dialog", { name: "Quick stats" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-test("speed: says what the next win in a row pays", async ({ page }) => {
+test("speed: says what the next win in a row pays, and what each win paid", async ({ page }) => {
   await mockMarket(page);
+  await page.clock.install();
   await page.goto("/speed");
   await page.getByRole("button", { name: "GO!" }).click();
   const shown = () => page.evaluate(() => [...document.querySelectorAll("main p")].map((p) => p.textContent ?? ""));
@@ -419,6 +429,10 @@ test("speed: says what the next win in a row pays", async ({ page }) => {
   await expect(page.getByText("Loading next...")).toBeVisible();
   expect(await amount()).toBeCloseTo(first * 1.5, 1);
   expect((await shown()).join("|")).toContain("Next win|2x");
+  await expect(page.getByText("2 in a row!")).toBeVisible();
+  await page.clock.runFor(61_000);
+  await expect(page.getByText("Speed Round Results")).toBeVisible();
+  await expect(page.getByText(/^[\d.]+x$/)).toHaveText(["1.5x"]); // a number with an x is always a payout
 });
 
 test("speed: leaving right after a trade does not empty the next page", async ({ page }) => {

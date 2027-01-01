@@ -9,10 +9,10 @@ import ShareButton from "@/components/game/ShareButton";
 import { useGame } from "@/stores/game-store";
 import { useChart } from "@/hooks/useChart";
 import { calculateTrade } from "@/lib/game/engine";
-import { dailyShareText, signedCurrency } from "@/lib/share";
+import { dailyShareText } from "@/lib/share";
 import { getDailyDate, getDailyStreak } from "@/lib/game/daily";
 import ChartError from "@/components/chart/ChartError";
-import { cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 import ChartReveal from "@/components/chart/ChartReveal";
 import ChartOverlay from "@/components/chart/ChartOverlay";
 import DirectionButtons from "@/components/game/DirectionButtons";
@@ -211,7 +211,7 @@ export default function DailyPage() {
                 </div>
                 <span className={cn(
                   "text-sm font-semibold tabular-nums",
-                  t.pnl >= 0 ? "text-profit" : "text-loss",
+                  t.isWin ? "text-profit" : "text-loss",
                 )}>
                   {signedCurrency(t.pnl)}
                 </span>

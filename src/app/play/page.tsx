@@ -78,7 +78,7 @@ export default function PlayPage() {
         }).catch(() => {});
       }
 
-      setFlash(pnl >= 0 ? "profit" : "loss");
+      setFlash(pnl > 0 ? "profit" : "loss");
       setTimeout(() => setFlash(null), 600);
 
       setTimeout(() => {
@@ -128,7 +128,7 @@ export default function PlayPage() {
         totalPnl={hydrated ? totalPnl : 0}
         streak={hydrated ? currentStreak : 0}
         flash={flash}
-        onBalanceTap={() => setQuickStatsOpen((open) => totalTrades > 0 && !open)}
+        onBalanceTap={hydrated && totalTrades > 0 ? () => setQuickStatsOpen((open) => !open) : undefined}
       />
 
       {/* Game — takes ALL remaining space */}

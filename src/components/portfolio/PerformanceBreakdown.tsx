@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Trade } from "@/types/trade";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, signedCurrency, cn } from "@/lib/utils";
 
 interface PerformanceBreakdownProps {
   trades: Trade[];
@@ -145,13 +145,13 @@ export default function PerformanceBreakdown({ trades }: PerformanceBreakdownPro
                     "text-sm font-semibold tabular-nums",
                     stat.totalPnl >= 0 ? "text-profit" : "text-loss",
                   )}>
-                    {stat.totalPnl >= 0 ? "+" : ""}{formatCurrency(stat.totalPnl)}
+                    {signedCurrency(stat.totalPnl)}
                   </span>
                   <p className={cn(
                     "text-[9px] tabular-nums",
                     stat.avgPnl >= 0 ? "text-profit/60" : "text-loss/60",
                   )}>
-                    avg {stat.avgPnl >= 0 ? "+" : ""}{formatCurrency(stat.avgPnl)}
+                    avg {signedCurrency(stat.avgPnl)}
                   </p>
                 </div>
               </div>

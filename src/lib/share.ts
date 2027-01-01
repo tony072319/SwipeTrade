@@ -1,11 +1,5 @@
-import { formatCurrency, formatPercent } from "@/lib/utils";
+import { formatPercent, signedCurrency } from "@/lib/utils";
 import type { TradeResult } from "@/types/trade";
-
-/** "+$5.00", "-$5.00". Rounds first, so that a fraction of a cent is never "-$0.00". */
-export function signedCurrency(value: number): string {
-  const cents = Math.round(value * 100) / 100 || 0;
-  return `${cents >= 0 ? "+" : ""}${formatCurrency(cents)}`;
-}
 
 interface DailySummary {
   date: string;
@@ -43,7 +37,7 @@ export function speedShareText(
 ): string {
   return [
     `SwipeTrade Speed Round: ${tradeCount} trades in 60s`,
-    `${signedCurrency(totalPnl)} · ${(winRate * 100).toFixed(0)}% won · best combo ${bestCombo}x`,
+    `${signedCurrency(totalPnl)} · ${(winRate * 100).toFixed(0)}% won · best combo ${bestCombo}`,
     url,
   ].join("\n");
 }

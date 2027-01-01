@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { Trade } from "@/types/trade";
-import { formatCurrency, cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 
 interface WeeklySummaryProps {
   trades: Trade[];
@@ -59,7 +59,7 @@ export default function WeeklySummary({ trades }: WeeklySummaryProps) {
             "text-[10px] font-bold",
             weekStats.totalPnl >= 0 ? "text-profit" : "text-loss",
           )}>
-            {weekStats.totalPnl >= 0 ? "+" : ""}{formatCurrency(weekStats.totalPnl)}
+            {signedCurrency(weekStats.totalPnl)}
           </span>
         </div>
       </div>
@@ -114,8 +114,7 @@ export default function WeeklySummary({ trades }: WeeklySummaryProps) {
               "font-bold",
               weekStats.totalPnl / weekStats.totalTrades >= 0 ? "text-profit" : "text-loss",
             )}>
-              {weekStats.totalPnl / weekStats.totalTrades >= 0 ? "+" : ""}
-              {formatCurrency(weekStats.totalPnl / weekStats.totalTrades)}
+              {signedCurrency(weekStats.totalPnl / weekStats.totalTrades)}
             </span>
           </span>
         </div>

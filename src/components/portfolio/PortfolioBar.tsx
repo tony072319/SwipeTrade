@@ -1,7 +1,6 @@
 "use client";
 
-import { formatCurrency, cn } from "@/lib/utils";
-import { signedCurrency } from "@/lib/share";
+import { formatCurrency, signedCurrency, cn } from "@/lib/utils";
 
 interface PortfolioBarProps {
   balance: number;
@@ -21,7 +20,12 @@ export default function PortfolioBar({
   return (
     <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface-secondary/50 px-4 py-3">
       <h1 className="sr-only">Play</h1>
-      <button onClick={onBalanceTap} className="flex items-baseline gap-2" title="View quick stats">
+      <button
+        onClick={onBalanceTap}
+        disabled={!onBalanceTap}
+        className="flex items-baseline gap-2"
+        title={onBalanceTap && "View quick stats"}
+      >
         <span
           className={cn(
             "text-lg font-black tabular-nums transition-colors duration-300",

@@ -11,7 +11,7 @@ export default function TradeExport() {
 
     const headers = ["Date", "Asset", "Direction", "Leverage", "Entry", "Exit", "Bet", "P&L", "Timeframe"];
     const rows = trades.map((t) => [
-      new Date(t.createdAt).toLocaleString(),
+      `"${new Date(t.createdAt).toLocaleString()}"`, // has a comma
       t.asset,
       t.direction.toUpperCase(),
       `${t.leverage}x`,

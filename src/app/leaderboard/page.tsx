@@ -3,7 +3,7 @@
 import { usePortfolioStore } from "@/stores/portfolio-store";
 import { useDailyStore } from "@/stores/daily-store";
 import { useHydration } from "@/hooks/useHydration";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, signedCurrency, cn } from "@/lib/utils";
 
 const TOP_TRADES = 5;
 
@@ -96,7 +96,7 @@ export default function RecordsPage() {
                   "text-sm font-semibold tabular-nums",
                   r.totalPnl >= 0 ? "text-profit" : "text-loss",
                 )}>
-                  {r.totalPnl >= 0 ? "+" : ""}{formatCurrency(r.totalPnl)}
+                  {signedCurrency(r.totalPnl)}
                 </span>
               </div>
             ))}

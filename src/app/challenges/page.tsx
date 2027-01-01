@@ -7,8 +7,7 @@ import { useHydration } from "@/hooks/useHydration";
 import { useGameKeys } from "@/hooks/useGameKeys";
 import { useRecap } from "@/hooks/useRecap";
 import { calculateTrade } from "@/lib/game/engine";
-import { signedCurrency } from "@/lib/share";
-import { formatCurrency, cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 import ChartError from "@/components/chart/ChartError";
 import ChartReveal from "@/components/chart/ChartReveal";
 import ChartOverlay from "@/components/chart/ChartOverlay";
@@ -440,7 +439,7 @@ export default function ChallengesPage() {
           <div className="mt-3 flex items-center gap-2">
             <div className="flex-1 rounded-lg bg-accent/10 border border-accent/20 px-3 py-2 text-center">
               <p className="text-xs font-bold text-accent">
-                Complete! {gauntletWins}/5 wins ({formatCurrency(gauntletPnl)} P&L)
+                Complete! {gauntletWins}/5 wins ({signedCurrency(gauntletPnl)})
               </p>
             </div>
             <button
@@ -526,7 +525,7 @@ export default function ChallengesPage() {
                     </div>
                     <p className={cn(
                       "text-[10px] font-bold mt-0.5",
-                      result.pnl >= 0 ? "text-profit" : "text-loss",
+                      result.won ? "text-profit" : "text-loss",
                     )}>
                       {signedCurrency(result.pnl)}
                     </p>

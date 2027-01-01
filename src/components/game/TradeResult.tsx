@@ -5,8 +5,8 @@ import type { Asset } from "@/types/chart";
 import type { TradeResult as TradeResultType } from "@/types/trade";
 import type { TradeRecap } from "@/lib/game/recap";
 import { useSettingsStore } from "@/stores/settings-store";
-import { formatPercent, formatPrice, cn } from "@/lib/utils";
-import { signedCurrency, tradeShareText } from "@/lib/share";
+import { signedCurrency, formatPercent, formatPrice, cn } from "@/lib/utils";
+import { tradeShareText } from "@/lib/share";
 import { playWinSound, playLossSound, playBigWinSound, playStreakSound } from "@/lib/sounds";
 import ShareButton from "@/components/game/ShareButton";
 

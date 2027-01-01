@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { Trade } from "@/types/trade";
 import { STARTING_BALANCE } from "@/lib/game/constants";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, signedCurrency, cn } from "@/lib/utils";
 
 interface RiskMetricsProps {
   trades: Trade[];
@@ -86,7 +86,7 @@ export default function RiskMetrics({ trades }: RiskMetricsProps) {
         />
         <MetricCard
           label="Expectancy"
-          value={`${metrics.expectancy >= 0 ? "+" : ""}${formatCurrency(metrics.expectancy)}`}
+          value={signedCurrency(metrics.expectancy)}
           color={metrics.expectancy > 0 ? "profit" : "loss"}
           desc="Expected $ per trade"
         />

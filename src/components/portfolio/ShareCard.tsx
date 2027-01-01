@@ -4,7 +4,7 @@ import { useRef, useCallback } from "react";
 import { usePortfolioStore } from "@/stores/portfolio-store";
 import ShareButton from "@/components/game/ShareButton";
 import { useHydration } from "@/hooks/useHydration";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, signedCurrency, cn } from "@/lib/utils";
 
 export default function ShareCard() {
   const hydrated = useHydration();
@@ -17,7 +17,7 @@ export default function ShareCard() {
     const text = [
       `SwipeTrade Stats`,
       `Portfolio: ${formatCurrency(balance)}`,
-      `P&L: ${totalPnl >= 0 ? "+" : ""}${formatCurrency(totalPnl)}`,
+      `P&L: ${signedCurrency(totalPnl)}`,
       `Win Rate: ${(winRate * 100).toFixed(1)}%`,
       `Trades: ${totalTrades} | Best Streak: ${bestStreak}`,
       ``,
@@ -51,7 +51,7 @@ export default function ShareCard() {
             "text-sm font-semibold tabular-nums",
             totalPnl >= 0 ? "text-profit" : "text-loss",
           )}>
-            {totalPnl >= 0 ? "+" : ""}{formatCurrency(totalPnl)} all time
+            {signedCurrency(totalPnl)} all time
           </p>
 
           <div className="mt-4 grid grid-cols-3 gap-3">

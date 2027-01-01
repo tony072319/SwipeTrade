@@ -6,8 +6,8 @@ import { detectPatterns, type PatternMatch } from "@/lib/patterns";
 /** Patterns older than this many candles say little about the next move */
 const RECENT_CANDLES = 10;
 const TREND_CANDLES = 20;
-/** Trend strength, in average candle ranges, below which a market is sideways */
-const TREND_MIN_RANGES = 2;
+/** A trend keeps more than this share of the ground it covers; going back and forth keeps less */
+const TREND_MIN_SHARE = 0.35;
 
 export interface RecapPoint {
   /** Index into the hidden candles */
@@ -37,9 +37,9 @@ export interface TradeRecap {
 
 function getTrend(chart: ChartData): TradeRecap["trend"] {
   const recent = chart.visibleCandles.slice(-TREND_CANDLES);
-  const averageRange = recent.reduce((sum, c) => sum + c.high - c.low, 0) / recent.length;
+  const range = Math.max(...recent.map((c) => c.high)) - Math.min(...recent.map((c) => c.low));
   const move = recent[recent.length - 1].close - recent[0].open;
-  if (Math.abs(move) < averageRange * TREND_MIN_RANGES) return "sideways";
+  if (Math.abs(move) <= range * TREND_MIN_SHARE) return "sideways";
   return move > 0 ? "up" : "down";
 }
 

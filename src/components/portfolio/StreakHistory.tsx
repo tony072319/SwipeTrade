@@ -1,8 +1,7 @@
 "use client";
 
 import type { Trade } from "@/types/trade";
-import { signedCurrency } from "@/lib/share";
-import { cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 
 interface StreakHistoryProps {
   trades: Trade[];

@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { usePortfolioStore } from "@/stores/portfolio-store";
 import { useHydration } from "@/hooks/useHydration";
-import { formatCurrency, cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 import type { GamePhase } from "@/types/game";
 
 const RECAP_INTERVAL = 10; // Show every 10 trades
@@ -61,7 +61,7 @@ export default function MiniRecap({ phase }: { phase: GamePhase }) {
               "text-lg font-black tabular-nums",
               pnl >= 0 ? "text-profit" : "text-loss",
             )}>
-              {pnl >= 0 ? "+" : ""}{formatCurrency(pnl)}
+              {signedCurrency(pnl)}
             </p>
           </div>
           <div>
@@ -79,7 +79,7 @@ export default function MiniRecap({ phase }: { phase: GamePhase }) {
                 key={i}
                 className={cn(
                   "w-2 rounded-t-[1px]",
-                  t.pnl >= 0 ? "bg-profit" : "bg-loss",
+                  t.pnl > 0 ? "bg-profit" : "bg-loss",
                 )}
                 style={{ height: `${Math.min(Math.max(Math.abs(t.pnl) / 10, 4), 32)}px` }}
               />

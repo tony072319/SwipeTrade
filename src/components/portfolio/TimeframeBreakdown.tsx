@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { usePortfolioStore } from "@/stores/portfolio-store";
-import { formatCurrency, cn } from "@/lib/utils";
+import { signedCurrency, cn } from "@/lib/utils";
 import { TIMEFRAME_LABELS } from "@/lib/data/assets";
 
 export default function TimeframeBreakdown() {
@@ -60,7 +60,7 @@ export default function TimeframeBreakdown() {
                 "text-sm font-bold tabular-nums",
                 stats.pnl >= 0 ? "text-profit" : "text-loss",
               )}>
-                {stats.pnl >= 0 ? "+" : ""}{formatCurrency(Math.round(stats.pnl * 100) / 100)}
+                {signedCurrency(stats.pnl)}
               </p>
               <p className="text-[9px] text-text-muted">
                 {stats.trades} trades | {wr}% win
@@ -88,7 +88,7 @@ export default function TimeframeBreakdown() {
                     "text-xs font-bold tabular-nums",
                     stats.pnl >= 0 ? "text-profit" : "text-loss",
                   )}>
-                    {stats.pnl >= 0 ? "+" : ""}{formatCurrency(Math.round(stats.pnl * 100) / 100)}
+                    {signedCurrency(stats.pnl)}
                   </span>
                 </div>
               </div>

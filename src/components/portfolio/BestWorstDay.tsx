@@ -2,8 +2,7 @@
 
 import { useMemo } from "react";
 import type { Trade } from "@/types/trade";
-import { cn } from "@/lib/utils";
-import { signedCurrency } from "@/lib/share";
+import { signedCurrency, cn } from "@/lib/utils";
 
 interface BestWorstDayProps {
   trades: Trade[];

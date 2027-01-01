@@ -16,6 +16,11 @@ describe("calculateTrade", () => {
     expect(result).toMatchObject({ pnl: -1000, pnlPercent: -1 });
   });
 
+  it("is not a win when it comes to less than a cent", () => {
+    const back = { entryPrice: 199.5299072265625, exitPrice: 199.52999877929688, betAmount: 1000 }; // NVDA, same price again
+    expect(calculateTrade({ ...back, direction: "long", leverage: 1 })).toMatchObject({ pnl: 0, isWin: false });
+  });
+
   it("is zero, never minus zero, when the price ends where it began", () => {
     expect(calculateTrade({ ...base, exitPrice: 100, direction: "short", leverage: 1 }).pnl).toBe(0);
   });

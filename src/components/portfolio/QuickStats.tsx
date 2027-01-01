@@ -3,7 +3,7 @@
 import { usePortfolioStore } from "@/stores/portfolio-store";
 import { useEscape } from "@/hooks/useEscape";
 import { useHydration } from "@/hooks/useHydration";
-import { formatCurrency, cn } from "@/lib/utils";
+import { formatCurrency, signedCurrency, cn } from "@/lib/utils";
 
 interface QuickStatsProps {
   open: boolean;
@@ -48,7 +48,7 @@ export default function QuickStats({ open, onClose }: QuickStatsProps) {
           <div className="rounded-lg bg-surface-tertiary p-2.5">
             <p className="text-[9px] uppercase text-text-muted">Total P&L</p>
             <p className={cn("text-sm font-bold tabular-nums", totalPnl >= 0 ? "text-profit" : "text-loss")}>
-              {totalPnl >= 0 ? "+" : ""}{formatCurrency(totalPnl)}
+              {signedCurrency(totalPnl)}
             </p>
           </div>
           <div className="rounded-lg bg-surface-tertiary p-2.5">
@@ -60,7 +60,7 @@ export default function QuickStats({ open, onClose }: QuickStatsProps) {
           <div className="rounded-lg bg-surface-tertiary p-2.5">
             <p className="text-[9px] uppercase text-text-muted">Avg P&L</p>
             <p className={cn("text-sm font-bold tabular-nums", avgPnl >= 0 ? "text-profit" : "text-loss")}>
-              {avgPnl >= 0 ? "+" : ""}{formatCurrency(avgPnl)}
+              {signedCurrency(avgPnl)}
             </p>
           </div>
         </div>
